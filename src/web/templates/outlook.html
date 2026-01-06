@@ -1,0 +1,447 @@
+{% extends "layout.html" %}
+
+{% block title %}Outlook 配置{% endblock %}
+
+{% block breadcrumb %}
+<li class="breadcrumb-item"><a href="{{ url_for('index') }}">首页</a></li>
+<li class="breadcrumb-item active">Outlook 配置</li>
+{% endblock %}
+
+{% block page_title %}
+<i class="bi bi-microsoft"></i> Outlook 配置
+{% endblock %}
+
+{% block page_actions %}
+<button class="btn btn-outline-secondary" id="btn-load-default">
+    <i class="bi bi-arrow-clockwise"></i> 重新加载
+</button>
+<button class="btn btn-success" id="btn-save-outlook">
+    <i class="bi bi-check-circle"></i> 保存配置
+</button>
+{% endblock %}
+
+{% block content %}
+<div class="alert alert-info">
+    <i class="bi bi-info-circle"></i> 支持两种模式：Graph API（需要Client ID）和COM接口（本地Outlook客户端）
+</div>
+
+<div class="config-section">
+    <h4><i class="bi bi-gear"></i> 连接模式</h4>
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <label for="mode" class="form-label">连接模式 <span class="text-danger">*</span></label>
+            <select class="form-select" id="mode">
+                <option value="graph">Graph API（云端）</option>
+                <option value="com">COM接口（本地Outlook）</option>
+            </select>
+            <div class="form-text">
+                <strong>Graph API</strong>: 需要Azure应用注册和Client ID<br>
+                <strong>COM接口</strong>: 仅限Windows，需要安装Outlook桌面客户端
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Graph API 配置部分 -->
+<div id="graph-config-section" class="config-section">
+    <h4><i class="bi bi-cloud"></i> Graph API 配置</h4>
+    <div class="alert alert-warning">
+        <i class="bi bi-exclamation-triangle"></i> 请确保您已在 Azure Portal 注册应用并获取了客户端 ID、租户 ID 和客户端密钥。
+    </div>
+    
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <label for="client_id" class="form-label">客户端 ID (Client ID) <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" id="client_id" placeholder="例如: xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx">
+            <div class="form-text">Azure 应用的客户端标识符。</div>
+        </div>
+        <div class="col-md-6 mb-3">
+            <label for="tenant_id" class="form-label">租户 ID (Tenant ID) <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" id="tenant_id" placeholder="例如: xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx">
+            <div class="form-text">Azure Active Directory 租户 ID。</div>
+        </div>
+    </div>
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <label for="client_secret" class="form-label">客户端密钥 (Client Secret) <span class="text-danger">*</span></label>
+            <input type="password" class="form-control" id="client_secret" placeholder="输入客户端密钥">
+            <div class="form-text">Azure 应用的客户端密钥。</div>
+        </div>
+        <div class="col-md-6 mb-3">
+            <label for="redirect_uri" class="form-label">重定向 URI (Redirect URI)</label>
+            <input type="text" class="form-control" id="redirect_uri" value="http://localhost:8000/callback">
+            <div class="form-text">OAuth 2.0 回调地址，通常为本地地址。</div>
+        </div>
+    </div>
+    
+    <div class="config-subsection">
+        <h5><i class="bi bi-list-check"></i> API 权限范围 (Scopes)</h5>
+        <p class="text-muted">选择 Outlook Graph API 所需的权限范围。</p>
+        <div class="row" id="scopes-container">
+            <!-- Scopes will be populated by JavaScript -->
+        </div>
+        <div class="mt-3">
+            <label for="new_scope" class="form-label">添加自定义范围</label>
+            <div class="input-group">
+                <input type="text" class="form-control" id="new_scope" placeholder="例如: Calendars.Read">
+                <button class="btn btn-outline-primary" id="btn-add-scope">添加</button>
+            </div>
+        </div>
+    </div>
+    
+    <div class="config-subsection">
+        <h5><i class="bi bi-gear"></i> Graph API 高级设置</h5>
+        <div class="row">
+            <div class="col-md-6 mb-3">
+                <label for="authority" class="form-label">认证机构 (Authority)</label>
+                <input type="text" class="form-control" id="authority" value="https://login.microsoftonline.com/">
+                <div class="form-text">Microsoft 身份认证终结点。</div>
+            </div>
+            <div class="col-md-6 mb-3">
+                <label for="api_endpoint" class="form-label">API 终结点 (API Endpoint)</label>
+                <input type="text" class="form-control" id="api_endpoint" value="https://graph.microsoft.com/v1.0">
+                <div class="form-text">Graph API 根地址。</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- COM 配置部分 -->
+<div id="com-config-section" class="config-section" style="display: none;">
+    <h4><i class="bi bi-pc-display"></i> COM 接口配置</h4>
+    <div class="alert alert-info">
+        <i class="bi bi-info-circle"></i> COM接口使用本地Outlook客户端，无需Azure应用注册。
+    </div>
+    
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <label for="profile" class="form-label">Outlook 配置文件</label>
+            <input type="text" class="form-control" id="profile" placeholder="例如: 默认">
+            <div class="form-text">Outlook配置文件名称，留空使用默认配置。</div>
+        </div>
+        <div class="col-md-6 mb-3">
+            <label for="mailbox" class="form-label">邮箱地址</label>
+            <input type="email" class="form-control" id="mailbox" placeholder="例如: your_email@example.com">
+            <div class="form-text">要访问的邮箱地址，留空使用默认邮箱。</div>
+        </div>
+    </div>
+    
+    <div class="alert alert-warning">
+        <i class="bi bi-exclamation-triangle"></i> <strong>系统要求</strong>：
+        <ul class="mb-0">
+            <li>仅限 Windows 操作系统</li>
+            <li>需要安装 Microsoft Outlook 桌面客户端</li>
+            <li>需要安装 pywin32 库：<code>pip install pywin32</code></li>
+            <li>Outlook 必须已登录目标邮箱账户</li>
+        </ul>
+    </div>
+</div>
+
+<!-- 通用设置部分 -->
+<div class="config-section">
+    <h4><i class="bi bi-sliders"></i> 通用设置</h4>
+    <div class="row">
+        <div class="col-md-4 mb-3">
+            <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="polling_enabled" checked>
+                <label class="form-check-label" for="polling_enabled">启用轮询</label>
+            </div>
+            <div class="form-text">是否启用备用轮询机制。</div>
+        </div>
+        <div class="col-md-4 mb-3">
+            <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="subscription_enabled" checked>
+                <label class="form-check-label" for="subscription_enabled">启用订阅</label>
+            </div>
+            <div class="form-text">是否启用 Graph 订阅机制（仅Graph模式有效）。</div>
+        </div>
+        <div class="col-md-4 mb-3">
+            <label for="max_retries" class="form-label">最大重试次数</label>
+            <input type="number" class="form-control" id="max_retries" min="0" max="10" value="3">
+            <div class="form-text">API 调用失败时的重试次数。</div>
+        </div>
+    </div>
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <label for="subscription_expiry_hours" class="form-label">订阅过期时间 (小时)</label>
+            <input type="number" class="form-control" id="subscription_expiry_hours" min="1" max="720" value="24">
+            <div class="form-text">Graph订阅的有效期（仅Graph模式有效）。</div>
+        </div>
+    </div>
+</div>
+
+<div class="config-section">
+    <h4><i class="bi bi-code-slash"></i> JSON 原始数据</h4>
+    <p class="text-muted">高级用户可直接编辑 JSON 数据。</p>
+    <div class="mb-3">
+        <pre id="json-editor" class="json-view" contenteditable="true" style="min-height: 300px;"></pre>
+    </div>
+    <div class="alert alert-info">
+        <i class="bi bi-info-circle"></i> 修改上述表单会自动更新 JSON，反之亦然。
+    </div>
+</div>
+
+<div class="d-grid gap-2 d-md-flex justify-content-md-end mt-4">
+    <button class="btn btn-secondary me-md-2" id="btn-reset-form">重置表单</button>
+    <button class="btn btn-primary" id="btn-validate-json">验证 JSON</button>
+    <button class="btn btn-success" id="btn-save-json">保存 JSON</button>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const configName = 'outlook_config.json';
+        let currentConfig = {};
+
+        // Predefined scopes for Graph API
+        const defaultScopes = [
+            'Mail.Read',
+            'Mail.Send',
+            'Mail.ReadWrite',
+            'User.Read'
+        ];
+
+        // Load configuration
+        function loadConfig() {
+            ConfigEditor.loadConfig(configName)
+                .then(config => {
+                    currentConfig = config;
+                    populateForm(config);
+                    updateJSONPreview();
+                })
+                .catch(error => {
+                    console.error('Failed to load config', error);
+                    // Fallback to default structure
+                    currentConfig = {
+                        mode: 'graph',
+                        client_id: '',
+                        tenant_id: '',
+                        client_secret: '',
+                        redirect_uri: 'http://localhost:8000/callback',
+                        scopes: [...defaultScopes],
+                        authority: 'https://login.microsoftonline.com/',
+                        api_endpoint: 'https://graph.microsoft.com/v1.0',
+                        profile: '默认',
+                        mailbox: '',
+                        polling_enabled: true,
+                        subscription_enabled: true,
+                        subscription_expiry_hours: 24,
+                        max_retries: 3
+                    };
+                    populateForm(currentConfig);
+                    updateJSONPreview();
+                });
+        }
+
+        // Populate form fields
+        function populateForm(config) {
+            // Mode selection
+            const mode = config.mode || 'graph';
+            document.getElementById('mode').value = mode;
+            toggleModeSections(mode);
+            
+            // Common fields
+            document.getElementById('polling_enabled').checked = config.polling_enabled !== false;
+            document.getElementById('subscription_enabled').checked = config.subscription_enabled !== false;
+            document.getElementById('subscription_expiry_hours').value = config.subscription_expiry_hours || 24;
+            document.getElementById('max_retries').value = config.max_retries || 3;
+            
+            if (mode === 'graph') {
+                // Graph API fields
+                document.getElementById('client_id').value = config.client_id || '';
+                document.getElementById('tenant_id').value = config.tenant_id || '';
+                document.getElementById('client_secret').value = config.client_secret || '';
+                document.getElementById('redirect_uri').value = config.redirect_uri || 'http://localhost:8000/callback';
+                document.getElementById('authority').value = config.authority || 'https://login.microsoftonline.com/';
+                document.getElementById('api_endpoint').value = config.api_endpoint || 'https://graph.microsoft.com/v1.0';
+                
+                // Render scopes
+                const scopes = config.scopes || defaultScopes;
+                renderScopes(scopes);
+            } else {
+                // COM fields
+                document.getElementById('profile').value = config.profile || '默认';
+                document.getElementById('mailbox').value = config.mailbox || '';
+            }
+        }
+
+        // Toggle between Graph and COM sections
+        function toggleModeSections(mode) {
+            const graphSection = document.getElementById('graph-config-section');
+            const comSection = document.getElementById('com-config-section');
+            
+            if (mode === 'graph') {
+                graphSection.style.display = 'block';
+                comSection.style.display = 'none';
+            } else {
+                graphSection.style.display = 'none';
+                comSection.style.display = 'block';
+            }
+        }
+
+        // Render scopes as checkboxes
+        function renderScopes(scopes) {
+            const container = document.getElementById('scopes-container');
+            container.innerHTML = '';
+            scopes.forEach(scope => {
+                const col = document.createElement('div');
+                col.className = 'col-md-6 col-lg-4 mb-2';
+                col.innerHTML = `
+                    <div class="form-check">
+                        <input class="form-check-input scope-checkbox" type="checkbox" value="${scope}" id="scope-${scope}" checked>
+                        <label class="form-check-label" for="scope-${scope}">
+                            <code>${scope}</code>
+                        </label>
+                        <button class="btn btn-sm btn-outline-danger float-end btn-remove-scope" data-scope="${scope}">
+                            <i class="bi bi-x"></i>
+                        </button>
+                    </div>
+                `;
+                container.appendChild(col);
+            });
+
+            // Attach remove events
+            document.querySelectorAll('.btn-remove-scope').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const scope = this.dataset.scope;
+                    removeScope(scope);
+                });
+            });
+        }
+
+        // Add new scope
+        document.getElementById('btn-add-scope').addEventListener('click', function() {
+            const input = document.getElementById('new_scope');
+            const scope = input.value.trim();
+            if (!scope) return;
+            if (currentConfig.scopes && currentConfig.scopes.includes(scope)) {
+                ConfigEditor.showToast(`范围 "${scope}" 已存在`, 'warning');
+                return;
+            }
+            if (!currentConfig.scopes) currentConfig.scopes = [...defaultScopes];
+            currentConfig.scopes.push(scope);
+            renderScopes(currentConfig.scopes);
+            updateJSONPreview();
+            input.value = '';
+        });
+
+        // Remove scope
+        function removeScope(scope) {
+            if (currentConfig.scopes) {
+                currentConfig.scopes = currentConfig.scopes.filter(s => s !== scope);
+                renderScopes(currentConfig.scopes);
+                updateJSONPreview();
+            }
+        }
+
+        // Update JSON preview based on form
+        function updateJSONPreview() {
+            const config = gatherFormData();
+            document.getElementById('json-editor').textContent = ConfigEditor.formatJSON(config);
+        }
+
+        // Gather data from form fields
+        function gatherFormData() {
+            const mode = document.getElementById('mode').value;
+            const config = {
+                mode: mode,
+                polling_enabled: document.getElementById('polling_enabled').checked,
+                subscription_enabled: document.getElementById('subscription_enabled').checked,
+                subscription_expiry_hours: parseInt(document.getElementById('subscription_expiry_hours').value) || 24,
+                max_retries: parseInt(document.getElementById('max_retries').value) || 3
+            };
+            
+            if (mode === 'graph') {
+                const scopes = [];
+                document.querySelectorAll('.scope-checkbox:checked').forEach(cb => {
+                    scopes.push(cb.value);
+                });
+                
+                config.client_id = document.getElementById('client_id').value;
+                config.tenant_id = document.getElementById('tenant_id').value;
+                config.client_secret = document.getElementById('client_secret').value;
+                config.redirect_uri = document.getElementById('redirect_uri').value;
+                config.scopes = scopes;
+                config.authority = document.getElementById('authority').value;
+                config.api_endpoint = document.getElementById('api_endpoint').value;
+            } else {
+                config.profile = document.getElementById('profile').value;
+                config.mailbox = document.getElementById('mailbox').value;
+            }
+            
+            return config;
+        }
+
+        // Mode change handler
+        document.getElementById('mode').addEventListener('change', function() {
+            const mode = this.value;
+            toggleModeSections(mode);
+            updateJSONPreview();
+        });
+
+        // Update form when JSON is edited manually
+        document.getElementById('json-editor').addEventListener('input', function() {
+            try {
+                const json = JSON.parse(this.textContent);
+                currentConfig = json;
+                populateForm(json);
+            } catch (e) {
+                // Ignore invalid JSON during typing
+            }
+        });
+
+        // Save via form
+        document.getElementById('btn-save-outlook').addEventListener('click', function() {
+            const config = gatherFormData();
+            ConfigEditor.saveConfig(configName, config)
+                .then(() => loadConfig())
+                .catch(error => console.error(error));
+        });
+
+        // Save via JSON editor
+        document.getElementById('btn-save-json').addEventListener('click', function() {
+            try {
+                const jsonText = document.getElementById('json-editor').textContent;
+                const config = JSON.parse(jsonText);
+                ConfigEditor.saveConfig(configName, config)
+                    .then(() => loadConfig())
+                    .catch(error => console.error(error));
+            } catch (e) {
+                ConfigEditor.showToast('JSON 格式无效: ' + e.message, 'danger');
+            }
+        });
+
+        // Validate JSON
+        document.getElementById('btn-validate-json').addEventListener('click', function() {
+            try {
+                const jsonText = document.getElementById('json-editor').textContent;
+                JSON.parse(jsonText);
+                ConfigEditor.showToast('JSON 格式正确', 'success');
+            } catch (e) {
+                ConfigEditor.showToast('JSON 格式错误: ' + e.message, 'danger');
+            }
+        });
+
+        // Reset form
+        document.getElementById('btn-reset-form').addEventListener('click', function() {
+            if (confirm('确定要重置表单吗？未保存的更改将丢失。')) {
+                loadConfig();
+            }
+        });
+
+        // Reload button
+        document.getElementById('btn-load-default').addEventListener('click', loadConfig);
+
+        // Update JSON when form fields change
+        const formFields = document.querySelectorAll('input, select, textarea');
+        formFields.forEach(field => {
+            field.addEventListener('change', updateJSONPreview);
+            field.addEventListener('input', updateJSONPreview);
+        });
+
+        // Initial load
+        loadConfig();
+    });
+</script>
+{% endblock %}

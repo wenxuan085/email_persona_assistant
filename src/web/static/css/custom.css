@@ -1,0 +1,75 @@
+/* Custom styles for Email Persona Assistant Config Editor */
+
+/* Sidebar list group item hover */
+.list-group-item-action:hover {
+    background-color: #e9ecef;
+    border-left: 4px solid #0d6efd;
+    padding-left: 1rem;
+}
+
+/* Card shadows */
+.card {
+    border-radius: 0.75rem;
+}
+
+/* Table styling */
+.table-hover tbody tr:hover {
+    background-color: rgba(13, 110, 253, 0.05);
+}
+
+/* Form controls */
+.form-control:focus, .form-select:focus {
+    border-color: #86b7fe;
+    box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25);
+}
+
+/* Button spacing */
+.btn-group .btn {
+    margin-right: 0.25rem;
+    margin-bottom: 0.25rem;
+}
+
+/* Alert styling */
+.alert {
+    border-radius: 0.5rem;
+}
+
+/* JSON viewer styling */
+pre.json-view {
+    background-color: #f8f9fa;
+    border: 1px solid #dee2e6;
+    border-radius: 0.5rem;
+    padding: 1rem;
+    max-height: 500px;
+    overflow-y: auto;
+}
+
+/* Configuration form sections */
+.config-section {
+    border: 1px solid #dee2e6;
+    border-radius: 0.5rem;
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+    background-color: #fff;
+}
+
+.config-section h4 {
+    border-bottom: 2px solid #0d6efd;
+    padding-bottom: 0.5rem;
+    margin-bottom: 1rem;
+}
+
+/* Footer */
+footer {
+    background-color: #f8f9fa;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+    .sidebar {
+        display: none;
+    }
+    .breadcrumb {
+        font-size: 0.875rem;
+    }
+}

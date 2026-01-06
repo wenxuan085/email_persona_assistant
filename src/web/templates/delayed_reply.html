@@ -1,0 +1,1024 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>邮箱助手配置编辑器 - 延时回复管理</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    <!-- Custom CSS -->
+    <link href="{{ url_for('static', filename='css/custom.css') }}" rel="stylesheet">
+    <style>
+        .status-badge {
+            font-size: 0.8em;
+            padding: 0.25em 0.6em;
+        }
+        .status-pending { background-color: #ffc107; color: #000; }
+        .status-processing { background-color: #0dcaf0; color: #000; }
+        .status-completed { background-color: #198754; color: #fff; }
+        .status-failed { background-color: #dc3545; color: #fff; }
+        .status-cancelled { background-color: #6c757d; color: #fff; }
+        .system-status-card {
+            transition: all 0.3s ease;
+        }
+        .system-status-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+    </style>
+</head>
+<body>
+    {% extends "layout.html" %}
+
+    {% block title %}延时回复管理{% endblock %}
+
+    {% block breadcrumb %}
+        <li class="breadcrumb-item active">延时回复管理</li>
+    {% endblock %}
+
+    {% block page_title %}
+        延时回复管理系统
+        <small class="text-muted">基于APScheduler的智能延时回复任务管理</small>
+    {% endblock %}
+
+    {% block page_actions %}
+        <div class="btn-group">
+            <button type="button" class="btn btn-primary" id="refreshBtn">
+                <i class="bi bi-arrow-clockwise"></i> 刷新
+            </button>
+            <button type="button" class="btn btn-success" id="processQueueBtn">
+                <i class="bi bi-play-circle"></i> 处理队列
+            </button>
+        </div>
+    {% endblock %}
+
+    {% block content %}
+        <!-- 系统状态卡片 -->
+        <div class="row mb-4">
+            <div class="col-md-3">
+                <div class="card system-status-card border-primary">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h5 class="card-title">系统状态</h5>
+                                <p class="card-text" id="systemStatusText">加载中...</p>
+                            </div>
+                            <div class="display-4 text-primary">
+                                <i class="bi bi-clock-history"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card system-status-card border-info">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h5 class="card-title">待处理任务</h5>
+                                <p class="card-text display-6" id="pendingTasksCount">0</p>
+                            </div>
+                            <div class="display-4 text-info">
+                                <i class="bi bi-hourglass-split"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card system-status-card border-success">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h5 class="card-title">已完成任务</h5>
+                                <p class="card-text display-6" id="completedTasksCount">0</p>
+                            </div>
+                            <div class="display-4 text-success">
+                                <i class="bi bi-check-circle"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card system-status-card border-warning">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h5 class="card-title">失败任务</h5>
+                                <p class="card-text display-6" id="failedTasksCount">0</p>
+                            </div>
+                            <div class="display-4 text-warning">
+                                <i class="bi bi-exclamation-triangle"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 延时回复配置 -->
+        <div class="card mb-4">
+            <div class="card-header bg-primary text-white">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-gear"></i> 延时回复配置
+                </h5>
+            </div>
+            <div class="card-body">
+                <form id="delayedReplyConfigForm">
+                    <!-- 是否启用延时回复 -->
+                    <div class="row mb-4">
+                        <div class="col-md-12">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" role="switch" id="enableDelayedReply" name="enable_delayed_reply">
+                                <label class="form-check-label fw-bold" for="enableDelayedReply">
+                                    启用延时回复功能
+                                </label>
+                                <div class="form-text">
+                                    如果启用，系统将对白名单邮箱的邮件进行延时回复；如果禁用，检测到白名单邮件后立即回复。
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 延时策略选择 -->
+                    <div class="row mb-4">
+                        <div class="col-md-12">
+                            <label class="form-label fw-bold">延时策略</label>
+                            <div class="form-text mb-2">选择延时回复的时间确定方式：</div>
+                            
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="radio" name="delay_strategy" id="strategyAi" value="ai_decided" checked>
+                                <label class="form-check-label" for="strategyAi">
+                                    <strong>AI智能决定</strong> - 由AI根据邮件内容、发件人关系和上下文智能决定最佳回复时间
+                                </label>
+                                <div class="form-text ms-4">
+                                    系统将分析邮件紧急程度、发件人重要性等因素，自动确定最合适的回复时间。
+                                </div>
+                            </div>
+                            
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="delay_strategy" id="strategyRange" value="user_range">
+                                <label class="form-check-label" for="strategyRange">
+                                    <strong>用户定义时间范围</strong> - 由用户指定延时范围，AI在此范围内随机选择回复时间
+                                </label>
+                                <div class="form-text ms-4">
+                                    设置最小和最大延时时间，系统将在该范围内随机选择回复时间。
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 时间范围配置（仅当选择用户定义范围时显示） -->
+                    <div class="row mb-4" id="timeRangeSection" style="display: none;">
+                        <div class="col-md-12">
+                            <div class="card border-info">
+                                <div class="card-header bg-info text-white py-2">
+                                    <h6 class="mb-0"><i class="bi bi-clock"></i> 时间范围配置</h6>
+                                </div>
+                                <div class="card-body">
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <div class="mb-3">
+                                                <label for="minDelay" class="form-label">最小延时（小时）</label>
+                                                <input type="number" class="form-control" id="minDelay" name="min_delay" min="0" max="720" step="0.5" value="1">
+                                                <div class="form-text">延时回复的最短时间，0表示立即回复</div>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="mb-3">
+                                                <label for="maxDelay" class="form-label">最大延时（小时）</label>
+                                                <input type="number" class="form-control" id="maxDelay" name="max_delay" min="0" max="720" step="0.5" value="24">
+                                                <div class="form-text">延时回复的最长时间，不能小于最小延时</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="alert alert-info mb-0">
+                                        <i class="bi bi-info-circle"></i> 系统将在 <span id="delayRangePreview">1-24</span> 小时范围内随机选择回复时间。
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 保存按钮 -->
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="d-flex justify-content-end">
+                                <button type="button" class="btn btn-secondary me-2" id="loadConfigBtn">
+                                    <i class="bi bi-arrow-clockwise"></i> 加载当前配置
+                                </button>
+                                <button type="submit" class="btn btn-primary" id="saveConfigBtn">
+                                    <i class="bi bi-save"></i> 保存配置
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- 任务表格 -->
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">延时回复任务列表</h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover" id="tasksTable">
+                        <thead>
+                            <tr>
+                                <th>任务ID</th>
+                                <th>发件人</th>
+                                <th>主题</th>
+                                <th>计划时间</th>
+                                <th>状态</th>
+                                <th>创建时间</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tasksTableBody">
+                            <tr>
+                                <td colspan="7" class="text-center">
+                                    <div class="spinner-border text-primary" role="status">
+                                        <span class="visually-hidden">加载中...</span>
+                                    </div>
+                                    <p class="mt-2">正在加载任务数据...</p>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- 任务详情模态框 -->
+        <div class="modal fade" id="taskDetailModal" tabindex="-1" aria-labelledby="taskDetailModalLabel" aria-hidden="true">
+            <div class="modal-dialog modal-lg">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="taskDetailModalLabel">任务详情</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div id="taskDetailContent">
+                            <div class="text-center">
+                                <div class="spinner-border text-primary" role="status">
+                                    <span class="visually-hidden">加载中...</span>
+                                </div>
+                                <p class="mt-2">正在加载任务详情...</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% endblock %}
+
+    {% block extra_js %}
+        <script>
+            // 全局变量
+            let currentTaskId = null;
+            
+            // 页面加载完成后执行
+            document.addEventListener('DOMContentLoaded', function() {
+                // 加载系统状态
+                loadSystemStatus();
+                
+                // 加载任务列表
+                loadTasks();
+                
+                // 加载配置
+                loadConfig();
+                
+                // 绑定按钮事件
+                document.getElementById('refreshBtn').addEventListener('click', function() {
+                    enhancedRefresh();
+                });
+                
+                document.getElementById('processQueueBtn').addEventListener('click', function() {
+                    processQueue();
+                });
+                
+                // 绑定配置相关事件
+                bindConfigEvents();
+            });
+            
+            // 加载系统状态
+            async function loadSystemStatus() {
+                try {
+                    const response = await fetch('/api/delayed_reply/stats');
+                    const data = await response.json();
+                    
+                    if (data.status === 'enabled') {
+                        document.getElementById('systemStatusText').innerHTML = 
+                            '<span class="badge bg-success">运行中</span>';
+                    } else {
+                        document.getElementById('systemStatusText').innerHTML = 
+                            '<span class="badge bg-danger">已禁用</span>';
+                    }
+                    
+                    // 更新任务计数
+                    if (data.pending_tasks !== undefined) {
+                        document.getElementById('pendingTasksCount').textContent = data.pending_tasks;
+                    }
+                    if (data.completed_tasks !== undefined) {
+                        document.getElementById('completedTasksCount').textContent = data.completed_tasks;
+                    }
+                    if (data.failed_tasks !== undefined) {
+                        document.getElementById('failedTasksCount').textContent = data.failed_tasks;
+                    }
+                    
+                } catch (error) {
+                    console.error('加载系统状态失败:', error);
+                    document.getElementById('systemStatusText').innerHTML = 
+                        '<span class="badge bg-danger">加载失败</span>';
+                }
+            }
+            
+            // 加载任务列表
+            async function loadTasks() {
+                try {
+                    const response = await fetch('/api/delayed_reply/tasks?limit=50');
+                    const data = await response.json();
+                    
+                    if (data.success && data.tasks) {
+                        renderTasksTable(data.tasks);
+                    } else {
+                        showToast('加载任务列表失败: ' + (data.error || '未知错误'), 'error');
+                    }
+                } catch (error) {
+                    console.error('加载任务列表失败:', error);
+                    showToast('加载任务列表失败: ' + error.message, 'error');
+                }
+            }
+            
+            // 渲染任务表格
+            function renderTasksTable(tasks) {
+                const tbody = document.getElementById('tasksTableBody');
+                
+                if (tasks.length === 0) {
+                    tbody.innerHTML = `
+                        <tr>
+                            <td colspan="7" class="text-center text-muted">
+                                <i class="bi bi-inbox"></i> 暂无延时回复任务
+                            </td>
+                        </tr>
+                    `;
+                    return;
+                }
+                
+                let html = '';
+                tasks.forEach(task => {
+                    const statusBadge = getStatusBadge(task.status);
+                    const scheduledTime = formatDateTime(task.scheduled_time);
+                    const createdAt = formatDateTime(task.created_at);
+                    
+                    // 获取任务ID，处理queue_前缀
+                    const taskId = task.task_id || task.id || 'N/A';
+                    const displayTaskId = taskId.startsWith('queue_') ? taskId.substring(6) : taskId;
+                    
+                    // 确定哪些状态可以取消
+                    const canCancel = task.status === 'pending' ||
+                                     task.status === 'urgent_pending' ||
+                                     task.status === 'processing' ||
+                                     task.status === 'retrying';
+                    
+                    html += `
+                        <tr>
+                            <td><code>${displayTaskId}</code>${taskId.startsWith('queue_') ? ' <small class="text-muted">(队列)</small>' : ''}</td>
+                            <td>${task.sender_email || '未知'}</td>
+                            <td>${task.subject || '无主题'}</td>
+                            <td>${scheduledTime}</td>
+                            <td>${statusBadge}</td>
+                            <td>${createdAt}</td>
+                            <td>
+                                <button class="btn btn-sm btn-outline-primary" onclick="viewTaskDetail('${taskId}')">
+                                    <i class="bi bi-eye"></i> 查看
+                                </button>
+                                ${canCancel ? `
+                                <button class="btn btn-sm btn-outline-warning" onclick="cancelTask('${taskId}')">
+                                    <i class="bi bi-x-circle"></i> 取消
+                                </button>
+                                ` : ''}
+                            </td>
+                        </tr>
+                    `;
+                });
+                
+                tbody.innerHTML = html;
+            }
+            
+            // 查看任务详情
+            async function viewTaskDetail(taskId) {
+                currentTaskId = taskId;
+                
+                try {
+                    const response = await fetch(`/api/delayed_reply/tasks/${taskId}`);
+                    const data = await response.json();
+                    
+                    if (data.success && data.task) {
+                        const task = data.task;
+                        const logs = data.logs || [];
+                        
+                        let logsHtml = '';
+                        if (logs.length > 0) {
+                            logs.forEach(log => {
+                                logsHtml += `
+                                    <div class="mb-2">
+                                        <small class="text-muted">${formatDateTime(log.timestamp)}</small>
+                                        <span class="badge bg-${getLogLevelColor(log.level)} ms-2">${log.level}</span>
+                                        <div>${log.message || '无消息'}</div>
+                                    </div>
+                                `;
+                            });
+                        } else {
+                            logsHtml = '<p class="text-muted">暂无日志</p>';
+                        }
+                        
+                        const detailHtml = `
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <h6>基本信息</h6>
+                                    <table class="table table-sm">
+                                        <tr><th>任务ID:</th><td>${task.task_id || task.id}</td></tr>
+                                        <tr><th>发件人:</th><td>${task.sender_email || '未知'}</td></tr>
+                                        <tr><th>主题:</th><td>${task.subject || '无主题'}</td></tr>
+                                        <tr><th>状态:</th><td>${getStatusBadge(task.status)}</td></tr>
+                                    </table>
+                                </div>
+                                <div class="col-md-6">
+                                    <h6>时间信息</h6>
+                                    <table class="table table-sm">
+                                        <tr><th>创建时间:</th><td>${formatDateTime(task.created_at)}</td></tr>
+                                        <tr><th>计划时间:</th><td>${formatDateTime(task.scheduled_time)}</td></tr>
+                                        <tr><th>开始时间:</th><td>${formatDateTime(task.started_at) || '未开始'}</td></tr>
+                                        <tr><th>完成时间:</th><td>${formatDateTime(task.completed_at) || '未完成'}</td></tr>
+                                    </table>
+                                </div>
+                            </div>
+                            <div class="mt-3">
+                                <h6>任务日志</h6>
+                                <div class="border rounded p-3" style="max-height: 200px; overflow-y: auto;">
+                                    ${logsHtml}
+                                </div>
+                            </div>
+                            ${task.body ? `
+                            <div class="mt-3">
+                                <h6>邮件内容</h6>
+                                <div class="border rounded p-3" style="max-height: 300px; overflow-y: auto;">
+                                    <pre class="mb-0" style="white-space: pre-wrap;">${task.body}</pre>
+                                </div>
+                            </div>
+                            ` : ''}
+                        `;
+                        
+                        document.getElementById('taskDetailContent').innerHTML = detailHtml;
+                    } else {
+                        document.getElementById('taskDetailContent').innerHTML = `
+                            <div class="alert alert-danger">
+                                <i class="bi bi-exclamation-triangle"></i> 加载任务详情失败: ${data.error || '未知错误'}
+                            </div>
+                        `;
+                    }
+                } catch (error) {
+                    console.error('加载任务详情失败:', error);
+                    document.getElementById('taskDetailContent').innerHTML = `
+                        <div class="alert alert-danger">
+                            <i class="bi bi-exclamation-triangle"></i> 加载任务详情失败: ${error.message}
+                        </div>
+                    `;
+                }
+                
+                // 显示模态框
+                const modal = new bootstrap.Modal(document.getElementById('taskDetailModal'));
+                modal.show();
+            }
+            
+            // 取消任务
+            async function cancelTask(taskId) {
+                if (!confirm('确定要取消这个任务吗？')) {
+                    return;
+                }
+                
+                try {
+                    const response = await fetch(`/api/delayed_reply/tasks/${taskId}/cancel`, {
+                        method: 'POST'
+                    });
+                    const data = await response.json();
+                    
+                    if (data.success) {
+                        showToast('任务已取消', 'success');
+                        loadTasks();
+                        loadSystemStatus();
+                    } else {
+                        showToast('取消任务失败: ' + (data.error || '未知错误'), 'error');
+                    }
+                } catch (error) {
+                    console.error('取消任务失败:', error);
+                    showToast('取消任务失败: ' + error.message, 'error');
+                }
+            }
+            
+            // 处理队列
+            async function processQueue() {
+                try {
+                    showToast('开始处理队列...', 'info');
+                    
+                    // 禁用按钮防止重复点击
+                    const processBtn = document.getElementById('processQueueBtn');
+                    const originalText = processBtn.innerHTML;
+                    processBtn.innerHTML = '<i class="bi bi-hourglass-split"></i> 处理中...';
+                    processBtn.disabled = true;
+                    
+                    // 调用处理队列的API
+                    const response = await fetch('/api/delayed_reply/process_queue', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        }
+                    });
+                    
+                    const data = await response.json();
+                    
+                    // 恢复按钮状态
+                    processBtn.innerHTML = originalText;
+                    processBtn.disabled = false;
+                    
+                    if (data.success) {
+                        showToast(`队列处理完成，共处理 ${data.processed_count || 0} 个任务`, 'success');
+                        
+                        // 显示详细结果
+                        if (data.results && data.results.length > 0) {
+                            let resultDetails = '处理结果：\n';
+                            data.results.forEach((result, index) => {
+                                if (result.error) {
+                                    resultDetails += `${index + 1}. ${result.method}: 失败 - ${result.error}\n`;
+                                } else if (result.result) {
+                                    const processed = result.result.processed_count || 0;
+                                    resultDetails += `${index + 1}. ${result.method}: 成功处理 ${processed} 个任务\n`;
+                                } else if (result.due_emails_count !== undefined) {
+                                    resultDetails += `${index + 1}. ${result.method}: 找到 ${result.due_emails_count} 个到期邮件\n`;
+                                }
+                            });
+                            console.log('队列处理详细结果:', resultDetails);
+                        }
+                        
+                        // 刷新数据
+                        loadSystemStatus();
+                        loadTasks();
+                    } else {
+                        showToast('队列处理失败: ' + (data.error || '未知错误'), 'error');
+                    }
+                } catch (error) {
+                    console.error('处理队列失败:', error);
+                    
+                    // 恢复按钮状态
+                    const processBtn = document.getElementById('processQueueBtn');
+                    processBtn.innerHTML = '<i class="bi bi-play-circle"></i> 处理队列';
+                    processBtn.disabled = false;
+                    
+                    showToast('处理队列失败: ' + error.message, 'error');
+                }
+            }
+            
+            // 增强刷新功能
+            async function enhancedRefresh() {
+                try {
+                    // 禁用刷新按钮防止重复点击
+                    const refreshBtn = document.getElementById('refreshBtn');
+                    const originalText = refreshBtn.innerHTML;
+                    refreshBtn.innerHTML = '<i class="bi bi-hourglass-split"></i> 刷新中...';
+                    refreshBtn.disabled = true;
+                    
+                    showToast('开始刷新：清理无效任务...', 'info');
+                    
+                    // 1. 清理无效任务
+                    let cleanupResult = null;
+                    let cleanupErrorDetails = null;
+                    try {
+                        const cleanupResponse = await fetch('/api/delayed_reply/cleanup', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json'
+                            }
+                        });
+                        
+                        if (!cleanupResponse.ok) {
+                            throw new Error(`HTTP ${cleanupResponse.status}: ${cleanupResponse.statusText}`);
+                        }
+                        
+                        cleanupResult = await cleanupResponse.json();
+                        
+                        if (cleanupResult.success) {
+                            const cleanedCount = cleanupResult.results?.cleaned_tasks || 0;
+                            if (cleanedCount > 0) {
+                                showToast(`清理完成：共清理 ${cleanedCount} 个无效任务`, 'success');
+                                // 显示清理详情
+                                if (cleanupResult.results?.details && cleanupResult.results.details.length > 0) {
+                                    console.log('清理详情:', cleanupResult.results.details);
+                                }
+                            } else {
+                                showToast('清理完成：未发现无效任务', 'info');
+                            }
+                        } else {
+                            cleanupErrorDetails = cleanupResult.error || '未知错误';
+                            showToast(`清理失败：${cleanupErrorDetails}`, 'error');
+                        }
+                    } catch (cleanupError) {
+                        console.error('清理任务失败:', cleanupError);
+                        cleanupErrorDetails = cleanupError.message;
+                        showToast(`清理任务失败：${cleanupError.message}，继续执行其他步骤`, 'warning');
+                    }
+                    
+                    // 2. 检查新邮件
+                    showToast('检查新邮件...', 'info');
+                    let checkEmailsResult = null;
+                    let checkEmailsErrorDetails = null;
+                    try {
+                        const checkResponse = await fetch('/api/delayed_reply/check_new_emails', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json'
+                            }
+                        });
+                        
+                        if (!checkResponse.ok) {
+                            throw new Error(`HTTP ${checkResponse.status}: ${checkResponse.statusText}`);
+                        }
+                        
+                        checkEmailsResult = await checkResponse.json();
+                        
+                        if (checkEmailsResult.success) {
+                            const newEmailsCount = checkEmailsResult.result?.new_emails_count || 0;
+                            const queuedEmailsCount = checkEmailsResult.result?.queued_emails_count || 0;
+                            
+                            if (newEmailsCount > 0 || queuedEmailsCount > 0) {
+                                showToast(`新邮件检查完成：发现 ${newEmailsCount} 封新邮件，已排队 ${queuedEmailsCount} 封邮件`, 'success');
+                            } else {
+                                showToast('新邮件检查完成：未发现新邮件', 'info');
+                            }
+                        } else {
+                            checkEmailsErrorDetails = checkEmailsResult.error || '未知错误';
+                            showToast(`新邮件检查失败：${checkEmailsErrorDetails}`, 'error');
+                        }
+                    } catch (checkError) {
+                        console.error('检查新邮件失败:', checkError);
+                        checkEmailsErrorDetails = checkError.message;
+                        showToast(`检查新邮件失败：${checkError.message}，继续执行其他步骤`, 'warning');
+                    }
+                    
+                    // 3. 刷新系统状态和任务列表
+                    showToast('刷新数据...', 'info');
+                    await loadSystemStatus();
+                    await loadTasks();
+                    
+                    // 恢复按钮状态
+                    refreshBtn.innerHTML = originalText;
+                    refreshBtn.disabled = false;
+                    
+                    // 显示最终结果
+                    let finalMessage = '刷新完成';
+                    let finalType = 'success';
+                    
+                    if (cleanupResult?.success && cleanupResult.results?.cleaned_tasks > 0) {
+                        finalMessage += `，清理了 ${cleanupResult.results.cleaned_tasks} 个无效任务`;
+                    }
+                    
+                    if (checkEmailsResult?.success) {
+                        const newEmailsCount = checkEmailsResult.result?.new_emails_count || 0;
+                        if (newEmailsCount > 0) {
+                            finalMessage += `，发现 ${newEmailsCount} 封新邮件`;
+                        }
+                    }
+                    
+                    // 如果有错误，调整最终消息
+                    if (cleanupErrorDetails || checkEmailsErrorDetails) {
+                        finalType = 'warning';
+                        if (cleanupErrorDetails && checkEmailsErrorDetails) {
+                            finalMessage += '（清理和检查新邮件均失败）';
+                        } else if (cleanupErrorDetails) {
+                            finalMessage += '（清理失败）';
+                        } else if (checkEmailsErrorDetails) {
+                            finalMessage += '（检查新邮件失败）';
+                        }
+                    }
+                    
+                    showToast(finalMessage, finalType);
+                    
+                } catch (error) {
+                    console.error('增强刷新失败:', error);
+                    
+                    // 恢复按钮状态
+                    const refreshBtn = document.getElementById('refreshBtn');
+                    refreshBtn.innerHTML = '<i class="bi bi-arrow-clockwise"></i> 刷新';
+                    refreshBtn.disabled = false;
+                    
+                    showToast(`刷新失败: ${error.message}`, 'error');
+                }
+            }
+            
+            // 工具函数：获取状态徽章
+            function getStatusBadge(status) {
+                const statusMap = {
+                    'pending': { class: 'warning', text: '待处理' },
+                    'urgent_pending': { class: 'danger', text: '加急待处理' },
+                    'processing': { class: 'info', text: '处理中' },
+                    'sent': { class: 'success', text: '已发送' },
+                    'completed': { class: 'success', text: '已完成' },
+                    'failed': { class: 'danger', text: '失败' },
+                    'failed_timeout': { class: 'danger', text: '超时失败' },
+                    'failed_spam': { class: 'danger', text: '垃圾邮件失败' },
+                    'cancelled': { class: 'secondary', text: '已取消' },
+                    'retrying': { class: 'warning', text: '重试中' }
+                };
+                
+                // 状态映射：将reply_queue状态映射到前端显示状态
+                const statusMapping = {
+                    'sent': 'completed',
+                    'urgent_pending': 'pending',
+                    'failed_timeout': 'failed',
+                    'failed_spam': 'failed'
+                };
+                
+                const mappedStatus = statusMapping[status] || status;
+                const statusInfo = statusMap[mappedStatus] || { class: 'secondary', text: status };
+                return `<span class="badge bg-${statusInfo.class}">${statusInfo.text}</span>`;
+            }
+            
+            // 工具函数：获取日志级别颜色
+            function getLogLevelColor(level) {
+                const levelMap = {
+                    'DEBUG': 'secondary',
+                    'INFO': 'info',
+                    'WARNING': 'warning',
+                    'ERROR': 'danger',
+                    'CRITICAL': 'dark'
+                };
+                return levelMap[level.toUpperCase()] || 'secondary';
+            }
+            
+            // 工具函数：格式化日期时间
+            function formatDateTime(dateTimeStr) {
+                if (!dateTimeStr) return '未知';
+                
+                try {
+                    const date = new Date(dateTimeStr);
+                    if (isNaN(date.getTime())) return dateTimeStr;
+                    
+                    return date.toLocaleString('zh-CN', {
+                        year: 'numeric',
+                        month: '2-digit',
+                        day: '2-digit',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        second: '2-digit'
+                    });
+                } catch (error) {
+                    console.error('格式化日期时间失败:', error);
+                    return dateTimeStr;
+                }
+            }
+            
+            // ==================== 配置相关函数 ====================
+            
+            // 绑定配置相关事件
+            function bindConfigEvents() {
+                // 延时策略选择切换
+                document.querySelectorAll('input[name="delay_strategy"]').forEach(radio => {
+                    radio.addEventListener('change', function() {
+                        updateTimeRangeVisibility();
+                        updateDelayRangePreview();
+                    });
+                });
+                
+                // 时间范围输入变化
+                document.getElementById('minDelay').addEventListener('input', updateDelayRangePreview);
+                document.getElementById('maxDelay').addEventListener('input', updateDelayRangePreview);
+                
+                // 加载配置按钮
+                document.getElementById('loadConfigBtn').addEventListener('click', loadConfig);
+                
+                // 保存配置表单提交
+                document.getElementById('delayedReplyConfigForm').addEventListener('submit', saveConfig);
+                
+                // 初始更新
+                updateTimeRangeVisibility();
+                updateDelayRangePreview();
+            }
+            
+            // 更新时间范围部分的可见性
+            function updateTimeRangeVisibility() {
+                const timeRangeSection = document.getElementById('timeRangeSection');
+                const strategyRange = document.getElementById('strategyRange');
+                
+                if (strategyRange.checked) {
+                    timeRangeSection.style.display = 'block';
+                } else {
+                    timeRangeSection.style.display = 'none';
+                }
+            }
+            
+            // 更新延时范围预览
+            function updateDelayRangePreview() {
+                const minDelay = document.getElementById('minDelay').value;
+                const maxDelay = document.getElementById('maxDelay').value;
+                const previewElement = document.getElementById('delayRangePreview');
+                
+                // 验证范围
+                if (parseFloat(minDelay) > parseFloat(maxDelay)) {
+                    previewElement.innerHTML = `<span class="text-danger">${minDelay}-${maxDelay} (最小延时不能大于最大延时)</span>`;
+                } else {
+                    previewElement.textContent = `${minDelay}-${maxDelay}`;
+                }
+            }
+            
+            // 加载配置
+            async function loadConfig() {
+                try {
+                    showToast('正在加载配置...', 'info');
+                    
+                    // 假设API端点：/api/delayed_reply/config
+                    const response = await fetch('/api/delayed_reply/config');
+                    const data = await response.json();
+                    
+                    if (data.success) {
+                        const config = data.config || {};
+                        
+                        // 更新启用状态
+                        document.getElementById('enableDelayedReply').checked = config.enable_delayed_reply || false;
+                        
+                        // 更新延时策略
+                        const strategy = config.delay_strategy || 'ai_decided';
+                        if (strategy === 'user_range') {
+                            document.getElementById('strategyRange').checked = true;
+                        } else {
+                            document.getElementById('strategyAi').checked = true;
+                        }
+                        
+                        // 更新时间范围
+                        if (config.min_delay !== undefined) {
+                            document.getElementById('minDelay').value = config.min_delay;
+                        }
+                        if (config.max_delay !== undefined) {
+                            document.getElementById('maxDelay').value = config.max_delay;
+                        }
+                        
+                        // 更新UI状态
+                        updateTimeRangeVisibility();
+                        updateDelayRangePreview();
+                        
+                        showToast('配置加载成功', 'success');
+                    } else {
+                        showToast('加载配置失败: ' + (data.error || '未知错误'), 'error');
+                    }
+                } catch (error) {
+                    console.error('加载配置失败:', error);
+                    showToast('加载配置失败: ' + error.message, 'error');
+                    
+                    // 如果API不存在，显示默认配置
+                    showToast('使用默认配置（API可能未实现）', 'info');
+                }
+            }
+            
+            // 保存配置
+            async function saveConfig(event) {
+                event.preventDefault();
+                
+                try {
+                    // 收集表单数据
+                    const formData = {
+                        enable_delayed_reply: document.getElementById('enableDelayedReply').checked,
+                        delay_strategy: document.querySelector('input[name="delay_strategy"]:checked').value
+                    };
+                    
+                    // 如果选择用户定义范围，添加时间范围
+                    if (formData.delay_strategy === 'user_range') {
+                        const minDelay = parseFloat(document.getElementById('minDelay').value);
+                        const maxDelay = parseFloat(document.getElementById('maxDelay').value);
+                        
+                        // 验证时间范围
+                        if (isNaN(minDelay) || isNaN(maxDelay)) {
+                            showToast('请输入有效的数字作为时间范围', 'error');
+                            return;
+                        }
+                        
+                        if (minDelay < 0 || maxDelay < 0) {
+                            showToast('时间范围不能为负数', 'error');
+                            return;
+                        }
+                        
+                        if (minDelay > maxDelay) {
+                            showToast('最小延时不能大于最大延时', 'error');
+                            return;
+                        }
+                        
+                        formData.min_delay = minDelay;
+                        formData.max_delay = maxDelay;
+                    }
+                    
+                    // 显示保存中状态
+                    const saveBtn = document.getElementById('saveConfigBtn');
+                    const originalText = saveBtn.innerHTML;
+                    saveBtn.innerHTML = '<i class="bi bi-hourglass-split"></i> 保存中...';
+                    saveBtn.disabled = true;
+                    
+                    // 假设API端点：/api/delayed_reply/config
+                    const response = await fetch('/api/delayed_reply/config', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify(formData)
+                    });
+                    
+                    const data = await response.json();
+                    
+                    // 恢复按钮状态
+                    saveBtn.innerHTML = originalText;
+                    saveBtn.disabled = false;
+                    
+                    if (data.success) {
+                        showToast('配置保存成功', 'success');
+                        
+                        // 刷新系统状态以反映配置变化
+                        loadSystemStatus();
+                    } else {
+                        showToast('保存配置失败: ' + (data.error || '未知错误'), 'error');
+                    }
+                } catch (error) {
+                    console.error('保存配置失败:', error);
+                    
+                    // 恢复按钮状态
+                    const saveBtn = document.getElementById('saveConfigBtn');
+                    saveBtn.innerHTML = '<i class="bi bi-save"></i> 保存配置';
+                    saveBtn.disabled = false;
+                    
+                    showToast('保存配置失败: ' + error.message, 'error');
+                }
+            }
+            
+            // 显示Toast通知
+            function showToast(message, type = 'info') {
+                // 检查是否已存在toast容器
+                let toastContainer = document.getElementById('toastContainer');
+                if (!toastContainer) {
+                    toastContainer = document.createElement('div');
+                    toastContainer.id = 'toastContainer';
+                    toastContainer.className = 'toast-container position-fixed top-0 end-0 p-3';
+                    toastContainer.style.zIndex = '1050';
+                    document.body.appendChild(toastContainer);
+                }
+                
+                // 创建toast元素
+                const toastId = 'toast-' + Date.now();
+                const toastHtml = `
+                    <div id="${toastId}" class="toast" role="alert" aria-live="assertive" aria-atomic="true">
+                        <div class="toast-header">
+                            <strong class="me-auto">系统通知</strong>
+                            <small>刚刚</small>
+                            <button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button>
+                        </div>
+                        <div class="toast-body">
+                            ${message}
+                        </div>
+                    </div>
+                `;
+                
+                toastContainer.insertAdjacentHTML('beforeend', toastHtml);
+                
+                // 根据类型设置样式
+                const toastElement = document.getElementById(toastId);
+                const toastHeader = toastElement.querySelector('.toast-header');
+                
+                switch (type) {
+                    case 'success':
+                        toastHeader.classList.add('bg-success', 'text-white');
+                        break;
+                    case 'error':
+                        toastHeader.classList.add('bg-danger', 'text-white');
+                        break;
+                    case 'warning':
+                        toastHeader.classList.add('bg-warning', 'text-dark');
+                        break;
+                    case 'info':
+                        toastHeader.classList.add('bg-info', 'text-white');
+                        break;
+                }
+                
+                // 显示toast
+                const toast = new bootstrap.Toast(toastElement, { delay: 3000 });
+                toast.show();
+                
+                // 自动移除toast
+                toastElement.addEventListener('hidden.bs.toast', function() {
+                    toastElement.remove();
+                });
+            }
+        </script>
+    {% endblock %}

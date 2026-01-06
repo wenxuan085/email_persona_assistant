@@ -1,0 +1,8 @@
+{
+  "enable_delayed_reply": true,
+  "delay_strategy": "ai_decided",
+  "min_delay": 1.0,
+  "max_delay": 24.0,
+  "last_updated": "2026-01-03T17:40:28.719544",
+  "version": "1.0"
+}

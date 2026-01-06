@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>邮箱助手配置编辑器 - {% block title %}仪表板{% endblock %}</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    <!-- Custom CSS -->
+    <link href="{{ url_for('static', filename='css/custom.css') }}" rel="stylesheet">
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <!-- Navigation Bar -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary sticky-top">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="{{ url_for('index') }}">
+                <i class="bi bi-gear-fill"></i> 邮箱助手配置编辑器
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav me-auto">
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.endpoint == 'index' %}active{% endif %}" href="{{ url_for('index') }}">
+                            <i class="bi bi-speedometer2"></i> 仪表板
+                        </a>
+                    </li>
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" id="navbarUsers" role="button" data-bs-toggle="dropdown">
+                            <i class="bi bi-people"></i> 用户管理
+                        </a>
+                        <ul class="dropdown-menu">
+                            <li><a class="dropdown-item" href="{{ url_for('config_page', page='users') }}">用户列表</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('config_page', page='mailboxes') }}">邮箱管理</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="{{ url_for('config_page', page='accounts') }}">旧版账户管理</a></li>
+                        </ul>
+                    </li>
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" id="navbarConfigs" role="button" data-bs-toggle="dropdown">
+                            <i class="bi bi-sliders"></i> 配置编辑
+                        </a>
+                        <ul class="dropdown-menu">
+                            <li><a class="dropdown-item" href="{{ url_for('config_page', page='outlook') }}">Outlook 配置</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('config_page', page='triggers') }}">触发规则</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('config_page', page='festivals') }}">节日配置</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('config_page', page='service') }}">服务配置</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('config_page', page='deepseek') }}">DeepSeek 配置</a></li>
+                        </ul>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.endpoint == 'delayed_reply_page' or (request.endpoint == 'config_page' and page == 'delayed_reply') %}active{% endif %}" href="{{ url_for('delayed_reply_page') }}">
+                            <i class="bi bi-clock-history"></i> 延时回复
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.endpoint == 'config_page' and page == 'config_management' %}active{% endif %}" href="{{ url_for('config_page', page='config_management') }}">
+                            <i class="bi bi-archive"></i> 配置管理
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.endpoint == 'config_page' and page == 'version_management' %}active{% endif %}" href="{{ url_for('config_page', page='version_management') }}">
+                            <i class="bi bi-code-square"></i> 版本管理
+                        </a>
+                    </li>
+                </ul>
+                <div class="navbar-text">
+                    <span class="badge bg-info">配置目录: {{ config_dir }}</span>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Container -->
+    <div class="container-fluid mt-4">
+        <div class="row">
+            <!-- Sidebar (optional) -->
+            <div class="col-lg-2 col-md-3 d-none d-md-block">
+                <div class="list-group">
+                    <a href="{{ url_for('index') }}" class="list-group-item list-group-item-action">
+                        <i class="bi bi-house-door"></i> 仪表板
+                    </a>
+                    <a href="{{ url_for('config_page', page='users') }}" class="list-group-item list-group-item-action">
+                        <i class="bi bi-people"></i> 用户管理
+                    </a>
+                    <a href="{{ url_for('config_page', page='mailboxes') }}" class="list-group-item list-group-item-action">
+                        <i class="bi bi-envelope"></i> 邮箱管理
+                    </a>
+                    <a href="{{ url_for('config_page', page='outlook') }}" class="list-group-item list-group-item-action">
+                        <i class="bi bi-microsoft"></i> Outlook 配置
+                    </a>
+                    <a href="{{ url_for('config_page', page='triggers') }}" class="list-group-item list-group-item-action">
+                        <i class="bi bi-clock-history"></i> 触发规则
+                    </a>
+                    <a href="{{ url_for('config_page', page='festivals') }}" class="list-group-item list-group-item-action">
+                        <i class="bi bi-calendar-event"></i> 节日配置
+                    </a>
+                    <a href="{{ url_for('config_page', page='service') }}" class="list-group-item list-group-item-action">
+                        <i class="bi bi-window"></i> 服务配置
+                    </a>
+                    <a href="{{ url_for('config_page', page='deepseek') }}" class="list-group-item list-group-item-action">
+                        <i class="bi bi-cpu"></i> DeepSeek 配置
+                    </a>
+                    <a href="{{ url_for('config_page', page='accounts') }}" class="list-group-item list-group-item-action text-muted">
+                        <i class="bi bi-person-badge"></i> 旧版账户管理
+                    </a>
+                    <a href="{{ url_for('delayed_reply_page') }}" class="list-group-item list-group-item-action">
+                        <i class="bi bi-clock-history"></i> 延时回复管理
+                    </a>
+                    <a href="{{ url_for('config_page', page='config_management') }}" class="list-group-item list-group-item-action">
+                        <i class="bi bi-archive"></i> 配置管理
+                    </a>
+                    <a href="{{ url_for('config_page', page='version_management') }}" class="list-group-item list-group-item-action">
+                        <i class="bi bi-code-square"></i> 版本管理
+                    </a>
+                </div>
+                <div class="mt-4 p-3 bg-light rounded">
+                    <h6>提示</h6>
+                    <p class="small">所有更改将直接保存到配置文件。请确保配置格式正确。</p>
+                </div>
+            </div>
+
+            <!-- Main Content -->
+            <div class="col-lg-10 col-md-9">
+                <!-- Breadcrumb (optional) -->
+                <nav aria-label="breadcrumb" class="mb-4">
+                    <ol class="breadcrumb">
+                        <li class="breadcrumb-item"><a href="{{ url_for('index') }}">首页</a></li>
+                        {% block breadcrumb %}{% endblock %}
+                    </ol>
+                </nav>
+
+                <!-- Page Header -->
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <h2>{% block page_title %}配置编辑器{% endblock %}</h2>
+                    <div>
+                        {% block page_actions %}{% endblock %}
+                    </div>
+                </div>
+
+                <!-- Flash Messages -->
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        {% for category, message in messages %}
+                            <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                                {{ message }}
+                                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+                {% endwith %}
+
+                <!-- Content Block -->
+                <div class="card shadow-sm">
+                    <div class="card-body">
+                        {% block content %}
+                        <p>请选择一个配置页面开始编辑。</p>
+                        {% endblock %}
+                    </div>
+                </div>
+
+                <!-- Footer -->
+                <footer class="mt-5 pt-3 border-top text-muted small">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <p>邮箱助手配置编辑器 &copy; {{ current_year }} - 基于 Flask 和 Bootstrap 构建</p>
+                        </div>
+                        <div class="col-md-6 text-end">
+                            <p>当前版本: 1.0 | 配置文件路径: <code>{{ config_dir }}</code></p>
+                        </div>
+                    </div>
+                </footer>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap JS Bundle with Popper -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- Custom JS -->
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

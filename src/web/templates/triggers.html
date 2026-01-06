@@ -1,0 +1,440 @@
+{% extends "layout.html" %}
+
+{% block title %}触发规则{% endblock %}
+
+{% block breadcrumb %}
+<li class="breadcrumb-item"><a href="{{ url_for('index') }}">首页</a></li>
+<li class="breadcrumb-item active">触发规则</li>
+{% endblock %}
+
+{% block page_title %}
+<i class="bi bi-clock-history"></i> 触发规则配置
+{% endblock %}
+
+{% block page_actions %}
+<button class="btn btn-outline-secondary" id="btn-load-default">
+    <i class="bi bi-arrow-clockwise"></i> 重新加载
+</button>
+<button class="btn btn-success" id="btn-save-triggers">
+    <i class="bi bi-check-circle"></i> 保存规则
+</button>
+{% endblock %}
+
+{% block content %}
+<div class="alert alert-info">
+    <i class="bi bi-info-circle"></i> 配置邮件助手的各种触发条件，包括自动回复、主动发送、节日问候等。
+</div>
+
+<!-- Reply Triggers -->
+<div class="config-section">
+    <h4><i class="bi bi-reply"></i> 自动回复设置</h4>
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="reply-enabled" checked>
+                <label class="form-check-label" for="reply-enabled">启用自动回复</label>
+            </div>
+            <div class="form-text">是否对白名单发件人的邮件自动回复。</div>
+        </div>
+        <div class="col-md-6 mb-3">
+            <label for="reply-check-interval" class="form-label">检查间隔 (分钟)</label>
+            <input type="number" class="form-control" id="reply-check-interval" min="1" max="1440" value="5">
+            <div class="form-text">检查新邮件的间隔时间。</div>
+        </div>
+    </div>
+    <div class="row">
+        <div class="col-md-12 mb-3">
+            <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="reply-only-whitelist" checked>
+                <label class="form-check-label" for="reply-only-whitelist">仅回复白名单发件人</label>
+            </div>
+            <div class="form-text">如果关闭，将回复所有发件人（谨慎使用）。</div>
+        </div>
+    </div>
+</div>
+
+<!-- Proactive Email Triggers -->
+<div class="config-section">
+    <h4><i class="bi bi-send"></i> 主动发送设置</h4>
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="proactive-enabled" checked>
+                <label class="form-check-label" for="proactive-enabled">启用主动发送</label>
+            </div>
+            <div class="form-text">是否定期主动发送生活分享邮件。</div>
+        </div>
+        <div class="col-md-6 mb-3">
+            <label for="proactive-min-interval" class="form-label">最小间隔 (天)</label>
+            <input type="number" class="form-control" id="proactive-min-interval" min="1" max="30" value="2">
+            <div class="form-text">两次主动发送之间的最小天数。</div>
+        </div>
+    </div>
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <label for="proactive-max-interval" class="form-label">最大间隔 (天)</label>
+            <input type="number" class="form-control" id="proactive-max-interval" min="1" max="30" value="7">
+            <div class="form-text">两次主动发送之间的最大天数。</div>
+        </div>
+        <div class="col-md-6 mb-3">
+            <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="proactive-randomize" checked>
+                <label class="form-check-label" for="proactive-randomize">随机化间隔</label>
+            </div>
+            <div class="form-text">在最小和最大间隔之间随机选择。</div>
+        </div>
+    </div>
+    <div class="row">
+        <div class="col-md-12 mb-3">
+            <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="proactive-avoid-weekends">
+                <label class="form-check-label" for="proactive-avoid-weekends">避开周末</label>
+            </div>
+            <div class="form-text">避免在周六、周日发送主动邮件。</div>
+        </div>
+    </div>
+</div>
+
+<!-- Festival Triggers -->
+<div class="config-section">
+    <h4><i class="bi bi-calendar-event"></i> 节日触发设置</h4>
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="festival-enabled" checked>
+                <label class="form-check-label" for="festival-enabled">启用节日问候</label>
+            </div>
+            <div class="form-text">是否在节日自动发送问候邮件。</div>
+        </div>
+        <div class="col-md-6 mb-3">
+            <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="festival-send-greeting" checked>
+                <label class="form-check-label" for="festival-send-greeting">发送节日问候</label>
+            </div>
+            <div class="form-text">是否实际发送节日问候邮件。</div>
+        </div>
+    </div>
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <label for="festival-advance-days" class="form-label">提前天数</label>
+            <input type="number" class="form-control" id="festival-advance-days" min="0" max="7" value="1">
+            <div class="form-text">在节日前几天开始发送问候。</div>
+        </div>
+        <div class="col-md-6 mb-3">
+            <label for="festival-priority-high" class="form-label">高优先级节日</label>
+            <textarea class="form-control" id="festival-priority-high" rows="2" placeholder="每行一个节日名称">春节
+中秋节
+元旦</textarea>
+        </div>
+    </div>
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <label for="festival-priority-medium" class="form-label">中优先级节日</label>
+            <textarea class="form-control" id="festival-priority-medium" rows="2" placeholder="每行一个节日名称">端午节
+清明节
+重阳节</textarea>
+        </div>
+        <div class="col-md-6 mb-3">
+            <label for="festival-priority-low" class="form-label">低优先级节日</label>
+            <textarea class="form-control" id="festival-priority-low" rows="2" placeholder="每行一个节日名称">二十四节气</textarea>
+        </div>
+    </div>
+</div>
+
+<!-- Special Date Triggers -->
+<div class="config-section">
+    <h4><i class="bi bi-star"></i> 特殊日期触发</h4>
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="special-date-enabled" checked>
+                <label class="form-check-label" for="special-date-enabled">启用特殊日期检测</label>
+            </div>
+            <div class="form-text">是否检测并发送特殊日期邮件（如生日、纪念日）。</div>
+        </div>
+        <div class="col-md-6 mb-3">
+            <label for="special-date-check-time" class="form-label">检查时间</label>
+            <input type="time" class="form-control" id="special-date-check-time" value="08:00">
+            <div class="form-text">每日检查特殊日期的时间。</div>
+        </div>
+    </div>
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <label for="special-date-advance-days" class="form-label">提前检查天数</label>
+            <input type="number" class="form-control" id="special-date-advance-days" min="1" max="30" value="7">
+            <div class="form-text">提前多少天开始检查即将到来的特殊日期。</div>
+        </div>
+        <div class="col-md-6 mb-3">
+            <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="special-date-only-whitelist" checked>
+                <label class="form-check-label" for="special-date-only-whitelist">仅限白名单用户</label>
+            </div>
+            <div class="form-text">是否只对白名单用户发送特殊日期邮件。</div>
+        </div>
+    </div>
+</div>
+
+<!-- Time Windows -->
+<div class="config-section">
+    <h4><i class="bi bi-clock"></i> 时间窗口</h4>
+    <div class="row">
+        <div class="col-md-4 mb-3">
+            <label for="time-window-start" class="form-label">开始时间 (小时)</label>
+            <input type="number" class="form-control" id="time-window-start" min="0" max="23" value="8">
+            <div class="form-text">每天开始发送邮件的小时（0-23）。</div>
+        </div>
+        <div class="col-md-4 mb-3">
+            <label for="time-window-end" class="form-label">结束时间 (小时)</label>
+            <input type="number" class="form-control" id="time-window-end" min="0" max="23" value="22">
+            <div class="form-text">每天停止发送邮件的小时（0-23）。</div>
+        </div>
+        <div class="col-md-4 mb-3">
+            <label for="time-window-timezone" class="form-label">时区</label>
+            <select class="form-select" id="time-window-timezone">
+                <option value="Asia/Shanghai" selected>Asia/Shanghai (UTC+8)</option>
+                <option value="UTC">UTC</option>
+                <option value="America/New_York">America/New_York (UTC-5)</option>
+                <option value="Europe/London">Europe/London (UTC+0)</option>
+            </select>
+        </div>
+    </div>
+</div>
+
+<!-- JSON Editor -->
+<div class="config-section">
+    <h4><i class="bi bi-code-slash"></i> JSON 原始数据</h4>
+    <p class="text-muted">直接编辑完整的 triggers.json 数据。</p>
+    <div class="mb-3">
+        <pre id="json-editor" class="json-view" contenteditable="true" style="min-height: 400px;"></pre>
+    </div>
+    <div class="alert alert-info">
+        <i class="bi bi-info-circle"></i> 修改上述表单会自动更新 JSON，反之亦然。
+    </div>
+    <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+        <button class="btn btn-secondary" id="btn-validate-json">验证 JSON</button>
+        <button class="btn btn-success" id="btn-save-json">保存 JSON</button>
+    </div>
+</div>
+
+<div class="d-grid gap-2 d-md-flex justify-content-md-end mt-4">
+    <button class="btn btn-secondary me-md-2" id="btn-reset-form">重置表单</button>
+    <button class="btn btn-primary" id="btn-save-all">保存所有规则</button>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const configName = 'triggers.json';
+        let currentConfig = {};
+
+        // Load configuration
+        function loadConfig() {
+            ConfigEditor.loadConfig(configName)
+                .then(config => {
+                    currentConfig = config;
+                    populateForm(config);
+                    updateJSONPreview();
+                })
+                .catch(error => {
+                    console.error('Failed to load config', error);
+                    // Fallback to default structure
+                    currentConfig = {
+                        reply: {
+                            enabled: true,
+                            check_interval_minutes: 5,
+                            only_whitelist: true
+                        },
+                        proactive: {
+                            enabled: true,
+                            min_interval_days: 2,
+                            max_interval_days: 7,
+                            randomize: true,
+                            avoid_weekends: false
+                        },
+                        festival_triggers: {
+                            enabled: true,
+                            priority_levels: {
+                                high: ["春节", "中秋节", "元旦"],
+                                medium: ["端午节", "清明节", "重阳节"],
+                                low: ["二十四节气"]
+                            },
+                            send_greeting: true,
+                            advance_days: 1
+                        },
+                        special_date_triggers: {
+                            enabled: true,
+                            check_time: "08:00",
+                            advance_check_days: 7,
+                            only_whitelist: true
+                        },
+                        time_windows: {
+                            start_hour: 8,
+                            end_hour: 22,
+                            timezone: "Asia/Shanghai"
+                        }
+                    };
+                    populateForm(currentConfig);
+                    updateJSONPreview();
+                });
+        }
+
+        // Populate form fields
+        function populateForm(config) {
+            // Reply
+            const reply = config.reply || {};
+            document.getElementById('reply-enabled').checked = reply.enabled !== false;
+            document.getElementById('reply-check-interval').value = reply.check_interval_minutes || 5;
+            document.getElementById('reply-only-whitelist').checked = reply.only_whitelist !== false;
+
+            // Proactive
+            const proactive = config.proactive || {};
+            document.getElementById('proactive-enabled').checked = proactive.enabled !== false;
+            document.getElementById('proactive-min-interval').value = proactive.min_interval_days || 2;
+            document.getElementById('proactive-max-interval').value = proactive.max_interval_days || 7;
+            document.getElementById('proactive-randomize').checked = proactive.randomize !== false;
+            document.getElementById('proactive-avoid-weekends').checked = proactive.avoid_weekends === true;
+
+            // Festival triggers
+            const festival = config.festival_triggers || {};
+            document.getElementById('festival-enabled').checked = festival.enabled !== false;
+            document.getElementById('festival-send-greeting').checked = festival.send_greeting !== false;
+            document.getElementById('festival-advance-days').value = festival.advance_days || 1;
+            const priority = festival.priority_levels || {};
+            document.getElementById('festival-priority-high').value = (priority.high || []).join('\n');
+            document.getElementById('festival-priority-medium').value = (priority.medium || []).join('\n');
+            document.getElementById('festival-priority-low').value = (priority.low || []).join('\n');
+
+            // Special date triggers
+            const special = config.special_date_triggers || {};
+            document.getElementById('special-date-enabled').checked = special.enabled !== false;
+            document.getElementById('special-date-check-time').value = special.check_time || "08:00";
+            document.getElementById('special-date-advance-days').value = special.advance_check_days || 7;
+            document.getElementById('special-date-only-whitelist').checked = special.only_whitelist !== false;
+
+            // Time windows
+            const time = config.time_windows || {};
+            document.getElementById('time-window-start').value = time.start_hour || 8;
+            document.getElementById('time-window-end').value = time.end_hour || 22;
+            document.getElementById('time-window-timezone').value = time.timezone || "Asia/Shanghai";
+        }
+
+        // Gather data from form fields
+        function gatherFormData() {
+            // Helper to split textarea lines into array
+            const splitLines = (text) => text.split('\n').map(s => s.trim()).filter(s => s.length > 0);
+
+            return {
+                reply: {
+                    enabled: document.getElementById('reply-enabled').checked,
+                    check_interval_minutes: parseInt(document.getElementById('reply-check-interval').value) || 5,
+                    only_whitelist: document.getElementById('reply-only-whitelist').checked
+                },
+                proactive: {
+                    enabled: document.getElementById('proactive-enabled').checked,
+                    min_interval_days: parseInt(document.getElementById('proactive-min-interval').value) || 2,
+                    max_interval_days: parseInt(document.getElementById('proactive-max-interval').value) || 7,
+                    randomize: document.getElementById('proactive-randomize').checked,
+                    avoid_weekends: document.getElementById('proactive-avoid-weekends').checked
+                },
+                festival_triggers: {
+                    enabled: document.getElementById('festival-enabled').checked,
+                    priority_levels: {
+                        high: splitLines(document.getElementById('festival-priority-high').value),
+                        medium: splitLines(document.getElementById('festival-priority-medium').value),
+                        low: splitLines(document.getElementById('festival-priority-low').value)
+                    },
+                    send_greeting: document.getElementById('festival-send-greeting').checked,
+                    advance_days: parseInt(document.getElementById('festival-advance-days').value) || 1
+                },
+                special_date_triggers: {
+                    enabled: document.getElementById('special-date-enabled').checked,
+                    check_time: document.getElementById('special-date-check-time').value,
+                    advance_check_days: parseInt(document.getElementById('special-date-advance-days').value) || 7,
+                    only_whitelist: document.getElementById('special-date-only-whitelist').checked
+                },
+                time_windows: {
+                    start_hour: parseInt(document.getElementById('time-window-start').value) || 8,
+                    end_hour: parseInt(document.getElementById('time-window-end').value) || 22,
+                    timezone: document.getElementById('time-window-timezone').value
+                }
+            };
+        }
+
+        // Update JSON preview based on form
+        function updateJSONPreview() {
+            const config = gatherFormData();
+            document.getElementById('json-editor').textContent = ConfigEditor.formatJSON(config);
+        }
+
+        // Update form from JSON editor
+        document.getElementById('json-editor').addEventListener('input', function() {
+            try {
+                const json = JSON.parse(this.textContent);
+                currentConfig = json;
+                populateForm(json);
+            } catch (e) {
+                // Ignore invalid JSON during typing
+            }
+        });
+
+        // Save via form
+        document.getElementById('btn-save-triggers').addEventListener('click', function() {
+            const config = gatherFormData();
+            ConfigEditor.saveConfig(configName, config)
+                .then(() => loadConfig())
+                .catch(error => console.error(error));
+        });
+        document.getElementById('btn-save-all').addEventListener('click', function() {
+            const config = gatherFormData();
+            ConfigEditor.saveConfig(configName, config)
+                .then(() => loadConfig())
+                .catch(error => console.error(error));
+        });
+
+        // Save via JSON editor
+        document.getElementById('btn-save-json').addEventListener('click', function() {
+            try {
+                const jsonText = document.getElementById('json-editor').textContent;
+                const config = JSON.parse(jsonText);
+                ConfigEditor.saveConfig(configName, config)
+                    .then(() => loadConfig())
+                    .catch(error => console.error(error));
+            } catch (e) {
+                ConfigEditor.showToast('JSON 格式无效: ' + e.message, 'danger');
+            }
+        });
+
+        // Validate JSON
+        document.getElementById('btn-validate-json').addEventListener('click', function() {
+            try {
+                const jsonText = document.getElementById('json-editor').textContent;
+                JSON.parse(jsonText);
+                ConfigEditor.showToast('JSON 格式正确', 'success');
+            } catch (e) {
+                ConfigEditor.showToast('JSON 格式错误: ' + e.message, 'danger');
+            }
+        });
+
+        // Reset form
+        document.getElementById('btn-reset-form').addEventListener('click', function() {
+            if (confirm('确定要重置表单吗？未保存的更改将丢失。')) {
+                loadConfig();
+            }
+        });
+
+        // Reload button
+        document.getElementById('btn-load-default').addEventListener('click', loadConfig);
+
+        // Update JSON when form fields change
+        const formFields = document.querySelectorAll('input, select, textarea');
+        formFields.forEach(field => {
+            field.addEventListener('change', updateJSONPreview);
+            field.addEventListener('input', updateJSONPreview);
+        });
+
+        // Initial load
+        loadConfig();
+    });
+</script>
+{% endblock %}

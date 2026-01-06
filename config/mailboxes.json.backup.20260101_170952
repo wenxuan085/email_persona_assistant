@@ -1,0 +1,20 @@
+{
+  "mailboxes": [
+    {
+      "id": "yingxing",
+      "user_id": "mingwu",
+      "name": "应星",
+      "email": "x_ying2024@outlook.com",
+      "enabled": true,
+      "persona_file": "personas/应星.md",
+      "outlook_config": "users/mingwu/mailboxes/yingxing/outlook_config.json",
+      "senders_file": "senders.txt",
+      "triggers_config": "triggers.json",
+      "memory_db_suffix": "",
+      "description": ""
+    }
+  ],
+  "version": "2.0",
+  "description": "迁移自版本 1.0",
+  "migration_timestamp": "2025-12-27T11:56:08.662741"
+}

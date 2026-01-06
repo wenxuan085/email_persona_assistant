@@ -1,0 +1,337 @@
+{% extends "layout.html" %}
+
+{% block title %}服务配置{% endblock %}
+
+{% block breadcrumb %}
+<li class="breadcrumb-item"><a href="{{ url_for('index') }}">首页</a></li>
+<li class="breadcrumb-item active">服务配置</li>
+{% endblock %}
+
+{% block page_title %}
+<i class="bi bi-window"></i> Windows 服务配置
+{% endblock %}
+
+{% block page_actions %}
+<button class="btn btn-outline-secondary" id="btn-load-default">
+    <i class="bi bi-arrow-clockwise"></i> 重新加载
+</button>
+<button class="btn btn-success" id="btn-save-service">
+    <i class="bi bi-check-circle"></i> 保存配置
+</button>
+{% endblock %}
+
+{% block content %}
+<div class="alert alert-warning">
+    <i class="bi bi-exclamation-triangle"></i> 这些设置影响助手作为 Windows 服务运行时的行为。修改后需要重启服务才能生效。
+</div>
+
+<!-- Basic Service Settings -->
+<div class="config-section">
+    <h4><i class="bi bi-gear"></i> 基本服务设置</h4>
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <label for="service-name" class="form-label">服务名称 <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" id="service-name" value="EmailPersonaAssistant" required>
+            <div class="form-text">Windows 服务名称（必须是有效的服务名称）。</div>
+        </div>
+        <div class="col-md-6 mb-3">
+            <label for="display-name" class="form-label">显示名称</label>
+            <input type="text" class="form-control" id="display-name" value="Email Persona Assistant">
+            <div class="form-text">在服务管理器中显示的名称。</div>
+        </div>
+    </div>
+    <div class="row">
+        <div class="col-md-12 mb-3">
+            <label for="service-description" class="form-label">服务描述</label>
+            <textarea class="form-control" id="service-description" rows="2">基于人设的自动邮件助手，集成Outlook和DeepSeek API</textarea>
+            <div class="form-text">服务的详细描述。</div>
+        </div>
+    </div>
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <label for="start-type" class="form-label">启动类型</label>
+            <select class="form-select" id="start-type">
+                <option value="auto" selected>自动</option>
+                <option value="manual">手动</option>
+                <option value="disabled">禁用</option>
+            </select>
+            <div class="form-text">服务启动类型。</div>
+        </div>
+        <div class="col-md-6 mb-3">
+            <label for="log-level" class="form-label">日志级别</label>
+            <select class="form-select" id="log-level">
+                <option value="DEBUG">DEBUG</option>
+                <option value="INFO" selected>INFO</option>
+                <option value="WARNING">WARNING</option>
+                <option value="ERROR">ERROR</option>
+                <option value="CRITICAL">CRITICAL</option>
+            </select>
+        </div>
+    </div>
+</div>
+
+<!-- Logging Configuration -->
+<div class="config-section">
+    <h4><i class="bi bi-journal-text"></i> 日志配置</h4>
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <label for="log-dir" class="form-label">日志目录</label>
+            <input type="text" class="form-control" id="log-dir" value="./logs">
+            <div class="form-text">相对于项目根目录的日志文件路径。</div>
+        </div>
+        <div class="col-md-6 mb-3">
+            <label for="max-log-size" class="form-label">最大日志文件大小 (MB)</label>
+            <input type="number" class="form-control" id="max-log-size" min="1" max="1000" value="10">
+            <div class="form-text">单个日志文件的最大大小，超过后会自动轮转。</div>
+        </div>
+    </div>
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <label for="backup-count" class="form-label">备份文件数量</label>
+            <input type="number" class="form-control" id="backup-count" min="1" max="50" value="5">
+            <div class="form-text">保留的历史日志文件数量。</div>
+        </div>
+    </div>
+</div>
+
+<!-- Health & Monitoring -->
+<div class="config-section">
+    <h4><i class="bi bi-heart-pulse"></i> 健康检查与监控</h4>
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <label for="health-check-interval" class="form-label">健康检查间隔 (秒)</label>
+            <input type="number" class="form-control" id="health-check-interval" min="30" max="3600" value="300">
+            <div class="form-text">执行健康检查的时间间隔。</div>
+        </div>
+        <div class="col-md-6 mb-3">
+            <label for="max-memory" class="form-label">最大内存限制 (MB)</label>
+            <input type="number" class="form-control" id="max-memory" min="64" max="4096" value="512">
+            <div class="form-text">服务允许使用的最大内存，超过会触发警告。</div>
+        </div>
+    </div>
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="restart-on-failure" checked>
+                <label class="form-check-label" for="restart-on-failure">失败时自动重启</label>
+            </div>
+            <div class="form-text">服务崩溃后是否自动重启。</div>
+        </div>
+        <div class="col-md-6 mb-3">
+            <label for="restart-delay" class="form-label">重启延迟 (秒)</label>
+            <input type="number" class="form-control" id="restart-delay" min="1" max="300" value="10">
+            <div class="form-text">服务失败后等待多久再重启。</div>
+        </div>
+    </div>
+</div>
+
+<!-- Windows Event Log -->
+<div class="config-section">
+    <h4><i class="bi bi-windows"></i> Windows 事件日志</h4>
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="windows-event-log-enabled" checked>
+                <label class="form-check-label" for="windows-event-log-enabled">启用 Windows 事件日志</label>
+            </div>
+            <div class="form-text">是否将日志写入 Windows 事件日志系统。</div>
+        </div>
+        <div class="col-md-6 mb-3">
+            <label for="event-log-source" class="form-label">事件源名称</label>
+            <input type="text" class="form-control" id="event-log-source" value="EmailPersonaAssistant">
+            <div class="form-text">在事件查看器中显示的事件源。</div>
+        </div>
+    </div>
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <label for="event-log-name" class="form-label">事件日志名称</label>
+            <input type="text" class="form-control" id="event-log-name" value="Application">
+            <div class="form-text">事件日志类别，通常为 "Application"。</div>
+        </div>
+    </div>
+</div>
+
+<!-- JSON Editor -->
+<div class="config-section">
+    <h4><i class="bi bi-code-slash"></i> JSON 原始数据</h4>
+    <p class="text-muted">直接编辑完整的 service_config.json 数据。</p>
+    <div class="mb-3">
+        <pre id="json-editor" class="json-view" contenteditable="true" style="min-height: 400px;"></pre>
+    </div>
+    <div class="alert alert-info">
+        <i class="bi bi-info-circle"></i> 修改上述表单会自动更新 JSON，反之亦然。
+    </div>
+    <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+        <button class="btn btn-secondary" id="btn-validate-json">验证 JSON</button>
+        <button class="btn btn-success" id="btn-save-json">保存 JSON</button>
+    </div>
+</div>
+
+<div class="d-grid gap-2 d-md-flex justify-content-md-end mt-4">
+    <button class="btn btn-secondary me-md-2" id="btn-reset-form">重置表单</button>
+    <button class="btn btn-primary" id="btn-save-all">保存所有服务配置</button>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const configName = 'service_config.json';
+        let currentConfig = {};
+
+        // Load configuration
+        function loadConfig() {
+            ConfigEditor.loadConfig(configName)
+                .then(config => {
+                    currentConfig = config;
+                    populateForm(config);
+                    updateJSONPreview();
+                })
+                .catch(error => {
+                    console.error('Failed to load config', error);
+                    // Fallback to default structure
+                    currentConfig = {
+                        service_name: "EmailPersonaAssistant",
+                        display_name: "Email Persona Assistant",
+                        description: "基于人设的自动邮件助手，集成Outlook和DeepSeek API",
+                        start_type: "auto",
+                        log_level: "INFO",
+                        log_dir: "./logs",
+                        max_log_size_mb: 10,
+                        backup_count: 5,
+                        health_check_interval_seconds: 300,
+                        max_memory_mb: 512,
+                        restart_on_failure: true,
+                        restart_delay_seconds: 10,
+                        windows_event_log: {
+                            enabled: true,
+                            source: "EmailPersonaAssistant",
+                            log_name: "Application"
+                        }
+                    };
+                    populateForm(currentConfig);
+                    updateJSONPreview();
+                });
+        }
+
+        // Populate form fields
+        function populateForm(config) {
+            document.getElementById('service-name').value = config.service_name || '';
+            document.getElementById('display-name').value = config.display_name || '';
+            document.getElementById('service-description').value = config.description || '';
+            document.getElementById('start-type').value = config.start_type || 'auto';
+            document.getElementById('log-level').value = config.log_level || 'INFO';
+            document.getElementById('log-dir').value = config.log_dir || './logs';
+            document.getElementById('max-log-size').value = config.max_log_size_mb || 10;
+            document.getElementById('backup-count').value = config.backup_count || 5;
+            document.getElementById('health-check-interval').value = config.health_check_interval_seconds || 300;
+            document.getElementById('max-memory').value = config.max_memory_mb || 512;
+            document.getElementById('restart-on-failure').checked = config.restart_on_failure !== false;
+            document.getElementById('restart-delay').value = config.restart_delay_seconds || 10;
+            
+            const eventLog = config.windows_event_log || {};
+            document.getElementById('windows-event-log-enabled').checked = eventLog.enabled !== false;
+            document.getElementById('event-log-source').value = eventLog.source || 'EmailPersonaAssistant';
+            document.getElementById('event-log-name').value = eventLog.log_name || 'Application';
+        }
+
+        // Gather data from form fields
+        function gatherFormData() {
+            return {
+                service_name: document.getElementById('service-name').value,
+                display_name: document.getElementById('display-name').value,
+                description: document.getElementById('service-description').value,
+                start_type: document.getElementById('start-type').value,
+                log_level: document.getElementById('log-level').value,
+                log_dir: document.getElementById('log-dir').value,
+                max_log_size_mb: parseInt(document.getElementById('max-log-size').value) || 10,
+                backup_count: parseInt(document.getElementById('backup-count').value) || 5,
+                health_check_interval_seconds: parseInt(document.getElementById('health-check-interval').value) || 300,
+                max_memory_mb: parseInt(document.getElementById('max-memory').value) || 512,
+                restart_on_failure: document.getElementById('restart-on-failure').checked,
+                restart_delay_seconds: parseInt(document.getElementById('restart-delay').value) || 10,
+                windows_event_log: {
+                    enabled: document.getElementById('windows-event-log-enabled').checked,
+                    source: document.getElementById('event-log-source').value,
+                    log_name: document.getElementById('event-log-name').value
+                }
+            };
+        }
+
+        // Update JSON preview based on form
+        function updateJSONPreview() {
+            const config = gatherFormData();
+            document.getElementById('json-editor').textContent = ConfigEditor.formatJSON(config);
+        }
+
+        // Update form when JSON is edited manually
+        document.getElementById('json-editor').addEventListener('input', function() {
+            try {
+                const json = JSON.parse(this.textContent);
+                currentConfig = json;
+                populateForm(json);
+            } catch (e) {
+                // Ignore invalid JSON during typing
+            }
+        });
+
+        // Save via form
+        document.getElementById('btn-save-service').addEventListener('click', function() {
+            const config = gatherFormData();
+            ConfigEditor.saveConfig(configName, config)
+                .then(() => loadConfig())
+                .catch(error => console.error(error));
+        });
+        document.getElementById('btn-save-all').addEventListener('click', function() {
+            const config = gatherFormData();
+            ConfigEditor.saveConfig(configName, config)
+                .then(() => loadConfig())
+                .catch(error => console.error(error));
+        });
+
+        // Save via JSON editor
+        document.getElementById('btn-save-json').addEventListener('click', function() {
+            try {
+                const jsonText = document.getElementById('json-editor').textContent;
+                const config = JSON.parse(jsonText);
+                ConfigEditor.saveConfig(configName, config)
+                    .then(() => loadConfig())
+                    .catch(error => console.error(error));
+            } catch (e) {
+                ConfigEditor.showToast('JSON 格式无效: ' + e.message, 'danger');
+            }
+        });
+
+        // Validate JSON
+        document.getElementById('btn-validate-json').addEventListener('click', function() {
+            try {
+                const jsonText = document.getElementById('json-editor').textContent;
+                JSON.parse(jsonText);
+                ConfigEditor.showToast('JSON 格式正确', 'success');
+            } catch (e) {
+                ConfigEditor.showToast('JSON 格式错误: ' + e.message, 'danger');
+            }
+        });
+
+        // Reset form
+        document.getElementById('btn-reset-form').addEventListener('click', function() {
+            if (confirm('确定要重置表单吗？未保存的更改将丢失。')) {
+                loadConfig();
+            }
+        });
+
+        // Reload button
+        document.getElementById('btn-load-default').addEventListener('click', loadConfig);
+
+        // Update JSON when form fields change
+        const formFields = document.querySelectorAll('input, select, textarea');
+        formFields.forEach(field => {
+            field.addEventListener('change', updateJSONPreview);
+            field.addEventListener('input', updateJSONPreview);
+        });
+
+        // Initial load
+        loadConfig();
+    });
+</script>
+{% endblock %}

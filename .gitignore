@@ -1,0 +1,123 @@
+# 敏感配置文件
+.env
+.env.example
+config/deepseek_config.json
+config/outlook_config.json
+config/outlook_config.com.json
+config/outlook_config.com.example.json
+config/users.json
+config/accounts.json
+config/mailboxes.json
+config/persona.json
+config/persona_selection.json
+config/service_config.json
+config/triggers.json
+config/senders.txt
+config/monitoring_config.json
+config/festivals.json
+config/users.json.bak
+config/mailboxes.json.bak
+
+# 个人用户配置文件
+config/users/
+config/personas/
+
+# 日志文件
+logs/
+*.log
+src/logs/
+
+# 数据库文件
+data/
+*.db
+*.sqlite
+*.sqlite3
+
+# 缓存文件
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.pytest_cache/
+.cache/
+nosetests.xml
+coverage.xml
+*.cover
+.hypothesis/
+.pytest_cache/
+
+# 系统特定文件
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+*.lnk
+
+# 虚拟环境
+venv/
+.venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+
+# IDE配置文件
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# 构建输出
+build/
+dist/
+*.egg-info/
+*.egg
+pip-wheel-metadata/
+
+# 测试相关
+.tox/
+.coverage
+coverage/
+htmlcov/
+.pytest_cache/
+test_results/
+
+# 临时文件
+*.tmp
+*.temp
+temp/
+
+# Windows特定
+*.cab
+*.msi
+*.msm
+*.msp
+
+# Python字节码
+*.pyc
+*.pyo
+*.pyd
+
+# 项目特定
+-p/
+启动.lnk
+restart_service.bat
+start_email_assistant.bat
+start_mcp_server.bat
+deploy_mcp_server.bat
+install_service.bat
+uninstall_service.bat
+setup_oauth.bat
+
+# 内存快照
+data/memory_snapshots/
+
+# 示例说明：以下文件应保留在版本控制中
+# !.env.example
+# !config/outlook_config.com.example.json
+# !config/users/default/mailboxes/default_mailbox/outlook_config.json (示例文件)

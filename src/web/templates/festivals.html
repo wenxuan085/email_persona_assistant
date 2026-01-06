@@ -1,0 +1,584 @@
+{% extends "layout.html" %}
+
+{% block title %}节日配置{% endblock %}
+
+{% block breadcrumb %}
+<li class="breadcrumb-item"><a href="{{ url_for('index') }}">首页</a></li>
+<li class="breadcrumb-item active">节日配置</li>
+{% endblock %}
+
+{% block page_title %}
+<i class="bi bi-calendar-event"></i> 节日配置编辑器
+{% endblock %}
+
+{% block page_actions %}
+<button class="btn btn-outline-secondary" id="btn-load-default">
+    <i class="bi bi-arrow-clockwise"></i> 重新加载
+</button>
+<button class="btn btn-success" id="btn-save-festivals">
+    <i class="bi bi-check-circle"></i> 保存配置
+</button>
+{% endblock %}
+
+{% block content %}
+<div class="alert alert-info">
+    <i class="bi bi-info-circle"></i> 配置农历和公历节日，助手将在这些节日自动发送问候邮件。
+</div>
+
+<!-- Lunar Festivals -->
+<div class="config-section">
+    <h4><i class="bi bi-moon-stars"></i> 农历节日</h4>
+    <p class="text-muted">基于农历日期的传统节日。</p>
+    <div class="table-responsive">
+        <table class="table table-hover" id="lunar-festivals-table">
+            <thead>
+                <tr>
+                    <th>节日名称</th>
+                    <th>农历月</th>
+                    <th>农历日</th>
+                    <th>优先级</th>
+                    <th>问候模板</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody id="lunar-festivals-body">
+                <!-- Rows will be populated by JavaScript -->
+                <tr>
+                    <td colspan="6" class="text-center">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">加载中...</span>
+                        </div>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+    <button class="btn btn-outline-primary btn-sm" id="btn-add-lunar">
+        <i class="bi bi-plus-circle"></i> 添加农历节日
+    </button>
+</div>
+
+<!-- Solar Festivals -->
+<div class="config-section">
+    <h4><i class="bi bi-sun"></i> 公历节日</h4>
+    <p class="text-muted">基于公历日期（月/日）的节日。</p>
+    <div class="table-responsive">
+        <table class="table table-hover" id="solar-festivals-table">
+            <thead>
+                <tr>
+                    <th>节日名称</th>
+                    <th>月份</th>
+                    <th>日期</th>
+                    <th>优先级</th>
+                    <th>问候模板</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody id="solar-festivals-body">
+                <!-- Rows will be populated by JavaScript -->
+                <tr>
+                    <td colspan="6" class="text-center">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">加载中...</span>
+                        </div>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+    <button class="btn btn-outline-primary btn-sm" id="btn-add-solar">
+        <i class="bi bi-plus-circle"></i> 添加公历节日
+    </button>
+</div>
+
+<!-- Custom Festivals -->
+<div class="config-section">
+    <h4><i class="bi bi-star"></i> 自定义节日</h4>
+    <p class="text-muted">用户自定义的节日，支持农历或公历日期。</p>
+    <div class="table-responsive">
+        <table class="table table-hover" id="custom-festivals-table">
+            <thead>
+                <tr>
+                    <th>名称</th>
+                    <th>类型</th>
+                    <th>日期参数</th>
+                    <th>优先级</th>
+                    <th>问候模板</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody id="custom-festivals-body">
+                <!-- Rows will be populated by JavaScript -->
+                <tr>
+                    <td colspan="6" class="text-center">
+                        暂无自定义节日。
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+    <button class="btn btn-outline-primary btn-sm" id="btn-add-custom">
+        <i class="bi bi-plus-circle"></i> 添加自定义节日
+    </button>
+</div>
+
+<!-- Global Settings -->
+<div class="config-section">
+    <h4><i class="bi bi-gear"></i> 全局设置</h4>
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="solar-terms-enabled">
+                <label class="form-check-label" for="solar-terms-enabled">启用二十四节气</label>
+            </div>
+            <div class="form-text">是否发送二十四节气的问候。</div>
+        </div>
+    </div>
+</div>
+
+<!-- Festival Modal (for adding/editing) -->
+<div class="modal fade" id="festivalModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalTitle">添加节日</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="festivalForm">
+                <div class="modal-body">
+                    <input type="hidden" id="festival-type" value="lunar">
+                    <input type="hidden" id="festival-index" value="-1">
+                    
+                    <div class="mb-3">
+                        <label for="festival-name" class="form-label">节日名称 <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="festival-name" required>
+                    </div>
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label for="festival-priority" class="form-label">优先级</label>
+                            <select class="form-select" id="festival-priority">
+                                <option value="high">高</option>
+                                <option value="medium" selected>中</option>
+                                <option value="low">低</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="festival-date-type" class="form-label">日期类型</label>
+                            <select class="form-select" id="festival-date-type">
+                                <option value="lunar" selected>农历 (月/日)</option>
+                                <option value="solar">公历 (月/日)</option>
+                                <option value="custom">自定义</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div class="row mb-3" id="lunar-date-fields">
+                        <div class="col-md-6">
+                            <label for="festival-lunar-month" class="form-label">农历月 (1-12)</label>
+                            <input type="number" class="form-control" id="festival-lunar-month" min="1" max="12" value="1">
+                        </div>
+                        <div class="col-md-6">
+                            <label for="festival-lunar-day" class="form-label">农历日 (1-30)</label>
+                            <input type="number" class="form-control" id="festival-lunar-day" min="1" max="30" value="1">
+                        </div>
+                    </div>
+                    
+                    <div class="row mb-3" id="solar-date-fields" style="display: none;">
+                        <div class="col-md-6">
+                            <label for="festival-solar-month" class="form-label">公历月 (1-12)</label>
+                            <input type="number" class="form-control" id="festival-solar-month" min="1" max="12" value="1">
+                        </div>
+                        <div class="col-md-6">
+                            <label for="festival-solar-day" class="form-label">公历日 (1-31)</label>
+                            <input type="number" class="form-control" id="festival-solar-day" min="1" max="31" value="1">
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3" id="custom-date-fields" style="display: none;">
+                        <label for="festival-custom-definition" class="form-label">自定义日期定义 (JSON)</label>
+                        <textarea class="form-control" id="festival-custom-definition" rows="3" placeholder='{"type": "lunar", "month": 1, "day": 1}'></textarea>
+                        <div class="form-text">请提供完整的日期定义 JSON。</div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="festival-greeting" class="form-label">问候模板</label>
+                        <textarea class="form-control" id="festival-greeting" rows="3" placeholder="例如: 春节快乐！祝你新年大吉，万事如意！"></textarea>
+                        <div class="form-text">可以使用变量 <code>{{festival_name}}</code> 和 <code>{{blessing}}</code>。</div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary">保存节日</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- JSON Editor -->
+<div class="config-section">
+    <h4><i class="bi bi-code-slash"></i> JSON 原始数据</h4>
+    <p class="text-muted">直接编辑完整的 festivals.json 数据。</p>
+    <div class="mb-3">
+        <pre id="json-editor" class="json-view" contenteditable="true" style="min-height: 500px;"></pre>
+    </div>
+    <div class="alert alert-warning">
+        <i class="bi bi-exclamation-triangle"></i> 修改 JSON 后，请点击“更新表格”以同步表格数据。
+    </div>
+    <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+        <button class="btn btn-secondary" id="btn-validate-json">验证 JSON</button>
+        <button class="btn btn-primary" id="btn-update-tables">更新表格</button>
+        <button class="btn btn-success" id="btn-save-json">保存 JSON</button>
+    </div>
+</div>
+
+<div class="d-grid gap-2 d-md-flex justify-content-md-end mt-4">
+    <button class="btn btn-secondary me-md-2" id="btn-reset-all">重置所有更改</button>
+    <button class="btn btn-success" id="btn-save-all">保存所有节日配置</button>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const configName = 'festivals.json';
+        let currentConfig = {};
+        const modal = new bootstrap.Modal(document.getElementById('festivalModal'));
+        const festivalForm = document.getElementById('festivalForm');
+        let editingIndex = -1;
+        let editingType = ''; // 'lunar_festivals', 'solar_festivals', 'custom_festivals'
+
+        // Load configuration
+        function loadConfig() {
+            ConfigEditor.loadConfig(configName)
+                .then(config => {
+                    currentConfig = config;
+                    populateTables(config);
+                    updateJSONPreview();
+                    document.getElementById('solar-terms-enabled').checked = config.solar_terms_enabled === true;
+                })
+                .catch(error => {
+                    console.error('Failed to load config', error);
+                    // Fallback to default structure
+                    currentConfig = {
+                        lunar_festivals: [
+                            { name: "春节", lunar_month: 1, lunar_day: 1, priority: "high", greeting_template: "新年快乐！愿你在新的一年里身体健康，万事如意！" },
+                            { name: "元宵节", lunar_month: 1, lunar_day: 15, priority: "medium", greeting_template: "元宵节快乐！团团圆圆，幸福美满！" },
+                            { name: "端午节", lunar_month: 5, lunar_day: 5, priority: "medium", greeting_template: "端午节安康！记得吃粽子哦～" },
+                            { name: "中秋节", lunar_month: 8, lunar_day: 15, priority: "high", greeting_template: "中秋节快乐！月圆人团圆，祝你和家人幸福安康！" },
+                            { name: "重阳节", lunar_month: 9, lunar_day: 9, priority: "medium", greeting_template: "重阳节快乐，登高望远，健康长寿！" }
+                        ],
+                        solar_festivals: [
+                            { name: "元旦", month: 1, day: 1, priority: "high", greeting_template: "元旦快乐！新年新气象！" },
+                            { name: "国庆节", month: 10, day: 1, priority: "high", greeting_template: "国庆节快乐！祝愿祖国繁荣昌盛！" }
+                        ],
+                        solar_terms_enabled: false,
+                        custom_festivals: []
+                    };
+                    populateTables(currentConfig);
+                    updateJSONPreview();
+                });
+        }
+
+        // Populate festival tables
+        function populateTables(config) {
+            // Lunar festivals
+            const lunarBody = document.getElementById('lunar-festivals-body');
+            lunarBody.innerHTML = '';
+            if (config.lunar_festivals && config.lunar_festivals.length) {
+                config.lunar_festivals.forEach((fest, idx) => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td><strong>${fest.name}</strong></td>
+                        <td>${fest.lunar_month}</td>
+                        <td>${fest.lunar_day}</td>
+                        <td><span class="badge ${getPriorityBadgeClass(fest.priority)}">${fest.priority}</span></td>
+                        <td><small class="text-muted">${fest.greeting_template || ''}</small></td>
+                        <td>
+                            <button class="btn btn-sm btn-outline-primary btn-edit-lunar" data-index="${idx}">
+                                <i class="bi bi-pencil"></i>
+                            </button>
+                            <button class="btn btn-sm btn-outline-danger btn-delete-lunar" data-index="${idx}">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </td>
+                    `;
+                    lunarBody.appendChild(row);
+                });
+            } else {
+                lunarBody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">暂无农历节日。</td></tr>';
+            }
+
+            // Solar festivals
+            const solarBody = document.getElementById('solar-festivals-body');
+            solarBody.innerHTML = '';
+            if (config.solar_festivals && config.solar_festivals.length) {
+                config.solar_festivals.forEach((fest, idx) => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td><strong>${fest.name}</strong></td>
+                        <td>${fest.month}</td>
+                        <td>${fest.day}</td>
+                        <td><span class="badge ${getPriorityBadgeClass(fest.priority)}">${fest.priority}</span></td>
+                        <td><small class="text-muted">${fest.greeting_template || ''}</small></td>
+                        <td>
+                            <button class="btn btn-sm btn-outline-primary btn-edit-solar" data-index="${idx}">
+                                <i class="bi bi-pencil"></i>
+                            </button>
+                            <button class="btn btn-sm btn-outline-danger btn-delete-solar" data-index="${idx}">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </td>
+                    `;
+                    solarBody.appendChild(row);
+                });
+            } else {
+                solarBody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">暂无公历节日。</td></tr>';
+            }
+
+            // Custom festivals
+            const customBody = document.getElementById('custom-festivals-body');
+            customBody.innerHTML = '';
+            if (config.custom_festivals && config.custom_festivals.length) {
+                config.custom_festivals.forEach((fest, idx) => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td><strong>${fest.name}</strong></td>
+                        <td><span class="badge bg-secondary">${fest.type || 'custom'}</span></td>
+                        <td><small>${JSON.stringify(fest)}</small></td>
+                        <td><span class="badge ${getPriorityBadgeClass(fest.priority)}">${fest.priority}</span></td>
+                        <td><small class="text-muted">${fest.greeting_template || ''}</small></td>
+                        <td>
+                            <button class="btn btn-sm btn-outline-primary btn-edit-custom" data-index="${idx}">
+                                <i class="bi bi-pencil"></i>
+                            </button>
+                            <button class="btn btn-sm btn-outline-danger btn-delete-custom" data-index="${idx}">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </td>
+                    `;
+                    customBody.appendChild(row);
+                });
+            } else {
+                customBody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">暂无自定义节日。</td></tr>';
+            }
+
+            // Attach event listeners
+            attachTableEvents();
+        }
+
+        function getPriorityBadgeClass(priority) {
+            switch (priority) {
+                case 'high': return 'bg-danger';
+                case 'medium': return 'bg-warning';
+                case 'low': return 'bg-info';
+                default: return 'bg-secondary';
+            }
+        }
+
+        function attachTableEvents() {
+            // Lunar edit/delete
+            document.querySelectorAll('.btn-edit-lunar').forEach(btn => {
+                btn.addEventListener('click', () => openEditModal('lunar_festivals', parseInt(btn.dataset.index)));
+            });
+            document.querySelectorAll('.btn-delete-lunar').forEach(btn => {
+                btn.addEventListener('click', () => deleteFestival('lunar_festivals', parseInt(btn.dataset.index)));
+            });
+            // Solar edit/delete
+            document.querySelectorAll('.btn-edit-solar').forEach(btn => {
+                btn.addEventListener('click', () => openEditModal('solar_festivals', parseInt(btn.dataset.index)));
+            });
+            document.querySelectorAll('.btn-delete-solar').forEach(btn => {
+                btn.addEventListener('click', () => deleteFestival('solar_festivals', parseInt(btn.dataset.index)));
+            });
+            // Custom edit/delete
+            document.querySelectorAll('.btn-edit-custom').forEach(btn => {
+                btn.addEventListener('click', () => openEditModal('custom_festivals', parseInt(btn.dataset.index)));
+            });
+            document.querySelectorAll('.btn-delete-custom').forEach(btn => {
+                btn.addEventListener('click', () => deleteFestival('custom_festivals', parseInt(btn.dataset.index)));
+            });
+        }
+
+        // Open modal for adding/editing
+        function openEditModal(type, index = -1) {
+            editingType = type;
+            editingIndex = index;
+            
+            const title = index === -1 ? '添加节日' : '编辑节日';
+            document.getElementById('modalTitle').textContent = title;
+            
+            // Reset form
+            festivalForm.reset();
+            document.getElementById('festival-date-type').value = type === 'solar_festivals' ? 'solar' : 'lunar';
+            toggleDateFields();
+            
+            if (index !== -1) {
+                // Load existing festival data
+                const festival = currentConfig[type][index];
+                document.getElementById('festival-name').value = festival.name;
+                document.getElementById('festival-priority').value = festival.priority || 'medium';
+                document.getElementById('festival-greeting').value = festival.greeting_template || '';
+                
+                if (type === 'lunar_festivals') {
+                    document.getElementById('festival-date-type').value = 'lunar';
+                    document.getElementById('festival-lunar-month').value = festival.lunar_month || 1;
+                    document.getElementById('festival-lunar-day').value = festival.lunar_day || 1;
+                } else if (type === 'solar_festivals') {
+                    document.getElementById('festival-date-type').value = 'solar';
+                    document.getElementById('festival-solar-month').value = festival.month || 1;
+                    document.getElementById('festival-solar-day').value = festival.day || 1;
+                } else {
+                    document.getElementById('festival-date-type').value = 'custom';
+                    document.getElementById('festival-custom-definition').value = JSON.stringify(festival, null, 2);
+                }
+                toggleDateFields();
+            }
+            
+            modal.show();
+        }
+
+        // Toggle date fields based on selected type
+        document.getElementById('festival-date-type').addEventListener('change', toggleDateFields);
+        function toggleDateFields() {
+            const type = document.getElementById('festival-date-type').value;
+            document.getElementById('lunar-date-fields').style.display = type === 'lunar' ? 'flex' : 'none';
+            document.getElementById('solar-date-fields').style.display = type === 'solar' ? 'flex' : 'none';
+            document.getElementById('custom-date-fields').style.display = type === 'custom' ? 'block' : 'none';
+        }
+
+        // Handle form submission
+        festivalForm.addEventListener('submit', function(event) {
+            event.preventDefault();
+            
+            const festival = {
+                name: document.getElementById('festival-name').value,
+                priority: document.getElementById('festival-priority').value,
+                greeting_template: document.getElementById('festival-greeting').value
+            };
+            
+            const dateType = document.getElementById('festival-date-type').value;
+            if (dateType === 'lunar') {
+                festival.lunar_month = parseInt(document.getElementById('festival-lunar-month').value);
+                festival.lunar_day = parseInt(document.getElementById('festival-lunar-day').value);
+            } else if (dateType === 'solar') {
+                festival.month = parseInt(document.getElementById('festival-solar-month').value);
+                festival.day = parseInt(document.getElementById('festival-solar-day').value);
+            } else {
+                // Custom: merge JSON definition
+                try {
+                    const custom = JSON.parse(document.getElementById('festival-custom-definition').value);
+                    Object.assign(festival, custom);
+                } catch (e) {
+                    ConfigEditor.showToast('自定义 JSON 格式无效', 'danger');
+                    return;
+                }
+            }
+            
+            // Determine target array
+            let targetArray;
+            if (dateType === 'lunar' && editingType !== 'solar_festivals' && editingType !== 'custom_festivals') {
+                targetArray = 'lunar_festivals';
+            } else if (dateType === 'solar' && editingType !== 'lunar_festivals' && editingType !== 'custom_festivals') {
+                targetArray = 'solar_festivals';
+            } else {
+                targetArray = editingType;
+            }
+            
+            if (!currentConfig[targetArray]) currentConfig[targetArray] = [];
+            
+            if (editingIndex === -1) {
+                // Add new
+                currentConfig[targetArray].push(festival);
+            } else {
+                // Replace existing
+                currentConfig[targetArray][editingIndex] = festival;
+            }
+            
+            modal.hide();
+            populateTables(currentConfig);
+            updateJSONPreview();
+        });
+
+        // Delete festival
+        function deleteFestival(type, index) {
+            if (!confirm('确定要删除这个节日吗？')) return;
+            currentConfig[type].splice(index, 1);
+            populateTables(currentConfig);
+            updateJSONPreview();
+        }
+
+        // Update JSON preview
+        function updateJSONPreview() {
+            // Include solar_terms_enabled
+            currentConfig.solar_terms_enabled = document.getElementById('solar-terms-enabled').checked;
+            document.getElementById('json-editor').textContent = ConfigEditor.formatJSON(currentConfig);
+        }
+
+        // Update tables from JSON editor
+        function updateTablesFromJSON() {
+            try {
+                const jsonText = document.getElementById('json-editor').textContent;
+                const config = JSON.parse(jsonText);
+                currentConfig = config;
+                populateTables(config);
+                document.getElementById('solar-terms-enabled').checked = config.solar_terms_enabled === true;
+                ConfigEditor.showToast('表格已更新', 'success');
+            } catch (e) {
+                ConfigEditor.showToast('JSON 格式无效: ' + e.message, 'danger');
+            }
+        }
+
+        // Save configuration
+        function saveConfig() {
+            currentConfig.solar_terms_enabled = document.getElementById('solar-terms-enabled').checked;
+            ConfigEditor.saveConfig(configName, currentConfig)
+                .then(() => loadConfig())
+                .catch(error => console.error(error));
+        }
+
+        // Event Listeners for buttons
+        document.getElementById('btn-load-default').addEventListener('click', loadConfig);
+        document.getElementById('btn-save-festivals').addEventListener('click', saveConfig);
+        document.getElementById('btn-save-all').addEventListener('click', saveConfig);
+        document.getElementById('btn-reset-all').addEventListener('click', function() {
+            if (confirm('确定要重置所有更改吗？未保存的更改将丢失。')) {
+                loadConfig();
+            }
+        });
+        document.getElementById('btn-add-lunar').addEventListener('click', () => openEditModal('lunar_festivals'));
+        document.getElementById('btn-add-solar').addEventListener('click', () => openEditModal('solar_festivals'));
+        document.getElementById('btn-add-custom').addEventListener('click', () => openEditModal('custom_festivals'));
+
+        // JSON editor buttons
+        document.getElementById('btn-validate-json').addEventListener('click', function() {
+            try {
+                const jsonText = document.getElementById('json-editor').textContent;
+                JSON.parse(jsonText);
+                ConfigEditor.showToast('JSON 格式正确', 'success');
+            } catch (e) {
+                ConfigEditor.showToast('JSON 格式错误: ' + e.message, 'danger');
+            }
+        });
+        document.getElementById('btn-update-tables').addEventListener('click', updateTablesFromJSON);
+        document.getElementById('btn-save-json').addEventListener('click', function() {
+            try {
+                const jsonText = document.getElementById('json-editor').textContent;
+                const config = JSON.parse(jsonText);
+                ConfigEditor.saveConfig(configName, config)
+                    .then(() => loadConfig())
+                    .catch(error => console.error(error));
+            } catch (e) {
+                ConfigEditor.showToast('JSON 格式无效: ' + e.message, 'danger');
+            }
+        });
+
+        // Update JSON when solar terms toggle changes
+        document.getElementById('solar-terms-enabled').addEventListener('change', updateJSONPreview);
+
+        // Initial load
+        loadConfig();
+    });
+</script>
+{% endblock %}

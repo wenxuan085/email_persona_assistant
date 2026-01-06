@@ -1,0 +1,61 @@
+# 核心依赖
+# python>=3.8 (由运行时环境提供)
+
+# Web请求
+requests>=2.31.0
+
+# Outlook API
+msal>=1.24.0
+
+# 任务调度 - APScheduler用于延时回复
+APScheduler>=3.10.0
+schedule>=1.2.0  # 简单调度（可选）
+
+# 农历计算（可选）
+lunardate>=0.2.0
+zhdate>=0.1  # 更准确的中国农历库，作为备选
+
+# SQLite数据库（Python内置）
+# SQLAlchemy用于APScheduler的SQLite存储
+SQLAlchemy>=2.0.0
+
+# Windows服务支持（Windows环境下）
+pywin32>=305; sys_platform == 'win32'
+
+# 日志处理
+colorlog>=6.7.0
+
+# 配置管理
+python-dotenv>=1.0.0
+pydantic>=2.0  # 配置验证（可选但推荐）
+pyyaml>=6.0  # YAML解析，用于Markdown人设文件
+
+# 日期时间处理
+pytz>=2022.7
+
+# OAuth回调服务器（可选，用于交互式OAuth流程）
+flask>=2.0.0
+werkzeug>=2.0.0
+
+# 安全增强（可选）
+cryptography>=3.4
+
+# 系统监控
+psutil>=5.9.0  # 系统资源监控
+
+# 可选的MCP服务器客户端
+# mcp-client>=0.1.0  # 如果MCP Memory Server提供Python客户端
+
+# 开发依赖
+pytest>=7.0.0
+pytest-cov>=4.0  # 测试覆盖率
+black>=22.0.0
+flake8>=5.0.0
+mypy>=1.0  # 类型检查
+pre-commit>=3.0  # 代码质量钩子
+
+# DeepSeek API（通过requests即可，无专用SDK）
+# 需要设置DEEPSEEK_API_KEY环境变量
+
+# 测试数据生成
+faker>=18.0.0  # 用于生成测试数据（可选）

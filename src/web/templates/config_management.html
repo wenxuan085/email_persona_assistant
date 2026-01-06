@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+{% extends "layout.html" %}
+
+{% block title %}配置管理 - 邮箱助手配置编辑器{% endblock %}
+
+{% block breadcrumb %}
+<li class="breadcrumb-item active">配置管理</li>
+{% endblock %}
+
+{% block page_title %}
+<i class="bi bi-archive me-2"></i>配置管理
+{% endblock %}
+
+{% block page_actions %}
+<button class="btn btn-outline-primary" onclick="loadConfigInfo()">
+    <i class="bi bi-info-circle"></i> 刷新信息
+</button>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .config-card {
+        transition: all 0.3s ease;
+        border-left: 4px solid #0d6efd;
+    }
+    .config-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    }
+    .export-card {
+        border-left-color: #198754;
+    }
+    .import-card {
+        border-left-color: #0dcaf0;
+    }
+    .info-card {
+        border-left-color: #6f42c1;
+    }
+    .validation-card {
+        border-left-color: #fd7e14;
+    }
+    .file-preview {
+        max-height: 300px;
+        overflow-y: auto;
+        font-family: 'Courier New', monospace;
+        font-size: 0.9em;
+        background-color: #f8f9fa;
+        border: 1px solid #dee2e6;
+        border-radius: 4px;
+        padding: 10px;
+    }
+    .progress-container {
+        height: 20px;
+        background-color: #e9ecef;
+        border-radius: 10px;
+        overflow: hidden;
+    }
+    .progress-bar {
+        height: 100%;
+        background-color: #0d6efd;
+        transition: width 0.3s ease;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- 配置信息卡片 -->
+    <div class="col-lg-6 mb-4">
+        <div class="card config-card info-card h-100">
+            <div class="card-header bg-transparent">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-info-circle me-2"></i>配置信息概览
+                </h5>
+            </div>
+            <div class="card-body">
+                <div id="configInfo" class="text-center">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">加载中...</span>
+                    </div>
+                    <p class="mt-2">正在加载配置信息...</p>
+                </div>
+            </div>
+            <div class="card-footer bg-transparent">
+                <button class="btn btn-sm btn-outline-primary" onclick="loadConfigInfo()">
+                    <i class="bi bi-arrow-clockwise"></i> 刷新信息
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 配置验证卡片 -->
+    <div class="col-lg-6 mb-4">
+        <div class="card config-card validation-card h-100">
+            <div class="card-header bg-transparent">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-check-circle me-2"></i>配置验证
+                </h5>
+            </div>
+            <div class="card-body">
+                <p class="card-text">验证所有配置文件的完整性和正确性。</p>
+                <div id="validationResult" class="mt-3">
+                    <!-- 验证结果将在这里显示 -->
+                </div>
+            </div>
+            <div class="card-footer bg-transparent">
+                <button class="btn btn-sm btn-success" onclick="validateConfig()">
+                    <i class="bi bi-check-lg"></i> 验证配置
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <!-- 配置导出卡片 -->
+    <div class="col-lg-6 mb-4">
+        <div class="card config-card export-card h-100">
+            <div class="card-header bg-transparent">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-download me-2"></i>配置导出
+                </h5>
+            </div>
+            <div class="card-body">
+                <p class="card-text">将当前所有配置导出为单个集成配置文件，便于备份和迁移。</p>
+                <div class="alert alert-info">
+                    <i class="bi bi-info-circle"></i> 导出包含所有核心配置（API、邮箱、用户设置），但不包含节日设置和人设文件夹。
+                </div>
+                <div id="exportResult" class="mt-3">
+                    <!-- 导出结果将在这里显示 -->
+                </div>
+            </div>
+            <div class="card-footer bg-transparent">
+                <button class="btn btn-sm btn-success" onclick="exportConfig()">
+                    <i class="bi bi-download"></i> 导出配置
+                </button>
+                <button class="btn btn-sm btn-outline-success" onclick="downloadExport()" id="downloadBtn" style="display: none;">
+                    <i class="bi bi-file-arrow-down"></i> 下载文件
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 配置导入卡片 -->
+    <div class="col-lg-6 mb-4">
+        <div class="card config-card import-card h-100">
+            <div class="card-header bg-transparent">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-upload me-2"></i>配置导入
+                </h5>
+            </div>
+            <div class="card-body">
+                <p class="card-text">从集成配置文件导入配置，恢复备份或迁移配置。</p>
+                <div class="mb-3">
+                    <label for="configFile" class="form-label">选择配置文件 (.json)</label>
+                    <input class="form-control" type="file" id="configFile" accept=".json">
+                </div>
+                <div class="form-check mb-3">
+                    <input class="form-check-input" type="checkbox" id="backupBeforeImport" checked>
+                    <label class="form-check-label" for="backupBeforeImport">
+                        导入前备份当前配置
+                    </label>
+                </div>
+                <div id="importPreview" class="mt-3">
+                    <!-- 导入预览将在这里显示 -->
+                </div>
+                <div id="importResult" class="mt-3">
+                    <!-- 导入结果将在这里显示 -->
+                </div>
+            </div>
+            <div class="card-footer bg-transparent">
+                <button class="btn btn-sm btn-primary" onclick="validateImportFile()">
+                    <i class="bi bi-search"></i> 验证文件
+                </button>
+                <button class="btn btn-sm btn-success" onclick="executeImport()" id="executeImportBtn" disabled>
+                    <i class="bi bi-upload"></i> 执行导入
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 文件预览模态框 -->
+<div class="modal fade" id="filePreviewModal" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">配置文件预览</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <pre id="filePreviewContent" class="file-preview"></pre>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+                <button type="button" class="btn btn-primary" onclick="downloadCurrentPreview()">下载文件</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    let currentExportData = null;
+    let currentImportData = null;
+    let currentImportValid = false;
+
+    // 页面加载时自动加载配置信息
+    document.addEventListener('DOMContentLoaded', function() {
+        loadConfigInfo();
+    });
+
+    // 加载配置信息
+    function loadConfigInfo() {
+        const infoDiv = document.getElementById('configInfo');
+        infoDiv.innerHTML = `
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">加载中...</span>
+            </div>
+            <p class="mt-2">正在加载配置信息...</p>
+        `;
+
+        fetch('/api/config/info')
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    const fileCounts = data.file_counts;
+                    const coreFiles = data.core_files;
+                    
+                    let coreFilesHtml = '<div class="mb-3">';
+                    for (const [file, exists] of Object.entries(coreFiles)) {
+                        const icon = exists ? 'bi-check-circle-fill text-success' : 'bi-x-circle-fill text-danger';
+                        coreFilesHtml += `
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <span><i class="bi ${icon} me-2"></i>${file}</span>
+                                <span class="badge ${exists ? 'bg-success' : 'bg-danger'}">${exists ? '存在' : '缺失'}</span>
+                            </div>
+                        `;
+                    }
+                    coreFilesHtml += '</div>';
+
+                    infoDiv.innerHTML = `
+                        <div class="text-start">
+                            <h6>配置文件统计</h6>
+                            <div class="row mb-3">
+                                <div class="col-6">
+                                    <div class="card bg-light">
+                                        <div class="card-body text-center">
+                                            <h3 class="text-primary">${fileCounts.total}</h3>
+                                            <small class="text-muted">总文件数</small>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-6">
+                                    <div class="card bg-light">
+                                        <div class="card-body text-center">
+                                            <h3 class="text-success">${fileCounts.json}</h3>
+                                            <small class="text-muted">JSON文件</small>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <h6>核心配置文件状态</h6>
+                            ${coreFilesHtml}
+                            <div class="alert ${data.has_festivals ? 'alert-success' : 'alert-warning'}">
+                                <i class="bi ${data.has_festivals ? 'bi-calendar-check' : 'bi-calendar-x'}"></i>
+                                节日配置: ${data.has_festivals ? '已配置' : '未配置'}
+                            </div>
+                            <div class="alert ${data.has_personas ? 'alert-success' : 'alert-warning'}">
+                                <i class="bi ${data.has_personas ? 'bi-robot' : 'bi-robot'}"></i>
+                                人设配置: ${data.has_personas ? '已配置' : '未配置'}
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    infoDiv.innerHTML = `
+                        <div class="alert alert-danger">
+                            <i class="bi bi-exclamation-triangle"></i>
+                            加载失败: ${data.error}
+                        </div>
+                    `;
+                }
+            })
+            .catch(error => {
+                infoDiv.innerHTML = `
+                    <div class="alert alert-danger">
+                        <i class="bi bi-exclamation-triangle"></i>
+                        请求失败: ${error.message}
+                    </div>
+                `;
+            });
+    }
+
+    // 验证配置
+    function validateConfig() {
+        const resultDiv = document.getElementById('validationResult');
+        resultDiv.innerHTML = `
+            <div class="text-center">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">验证中...</span>
+                </div>
+                <p class="mt-2">正在验证配置...</p>
+            </div>
+        `;
+
+        fetch('/api/config/validate')
+            .then(response => response.json())
+            .then(data => {
+                if (data.overall_status === 'valid') {
+                    resultDiv.innerHTML = `
+                        <div class="alert alert-success">
+                            <i class="bi bi-check-circle-fill"></i>
+                            <strong>配置验证通过</strong>
+                            <p class="mb-0 mt-2">所有配置文件格式正确，无错误。</p>
+                        </div>
+                    `;
+                } else if (data.overall_status === 'warning') {
+                    let warningsHtml = '';
+                    if (data.warnings && data.warnings.length > 0) {
+                        warningsHtml = '<ul class="mb-0">';
+                        data.warnings.forEach(warning => {
+                            warningsHtml += `<li>${warning}</li>`;
+                        });
+                        warningsHtml += '</ul>';
+                    }
+                    
+                    resultDiv.innerHTML = `
+                        <div class="alert alert-warning">
+                            <i class="bi bi-exclamation-triangle-fill"></i>
+                            <strong>配置验证通过但有警告</strong>
+                            ${warningsHtml}
+                        </div>
+                    `;
+                } else {
+                    let errorsHtml = '';
+                    if (data.errors && data.errors.length > 0) {
+                        errorsHtml = '<ul class="mb-0">';
+                        data.errors.forEach(error => {
+                            errorsHtml += `<li>${error}</li>`;
+                        });
+                        errorsHtml += '</ul>';
+                    }
+                    
+                    resultDiv.innerHTML = `
+                        <div class="alert alert-danger">
+                            <i class="bi bi-x-circle-fill"></i>
+                            <strong>配置验证失败</strong>
+                            ${errorsHtml}
+                        </div>
+                    `;
+                }
+            })
+            .catch(error => {
+                resultDiv.innerHTML = `
+                    <div class="alert alert-danger">
+                        <i class="bi bi-exclamation-triangle"></i>
+                        验证失败: ${error.message}
+                    </div>
+                `;
+            });
+    }
+
+    // 导出配置
+    function exportConfig() {
+        const resultDiv = document.getElementById('exportResult');
+        resultDiv.innerHTML = `
+            <div class="text-center">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">导出中...</span>
+                </div>
+                <p class="mt-2">正在导出配置...</p>
+            </div>
+        `;
+
+        fetch('/api/config/export')
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    currentExportData = data.config;
+                    const metadata = data.metadata;
+                    
+                    resultDiv.innerHTML = `
+                        <div class="alert alert-success">
+                            <i class="bi bi-check-circle-fill"></i>
+                            <strong>配置导出成功</strong>
+                            <p class="mb-0 mt-2">
+                                文件名: <code>${data.filename}</code><br>
+                                导出时间: ${metadata.export_timestamp}<br>
+                                包含文件: ${metadata.file_count} 个<br>
+                                版本: ${metadata.version}
+                            </p>
+                        </div>
+                    `;
+                    
+                    // 显示下载按钮
+                    document.getElementById('downloadBtn').style.display = 'inline-block';
+                } else {
+                    resultDiv.innerHTML = `
+                        <div class="alert alert-danger">
+                            <i class="bi bi-x-circle-fill"></i>
+                            <strong>配置导出失败</strong>
+                            <p class="mb-0 mt-2">${data.error}</p>
+                        </div>
+                    `;
+                }
+            })
+            .catch(error => {
+                resultDiv.innerHTML = `
+                    <div class="alert alert-danger">
+                        <i class="bi bi-exclamation-triangle"></i>
+                        导出失败: ${error.message}
+                    </div>
+                `;
+            });
+    }
+
+    // 下载导出的配置文件
+    function downloadExport() {
+        if (!currentExportData) {
+            alert('没有可下载的配置数据');
+            return;
+        }
+
+        fetch('/api/config/export/download', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(currentExportData)
+        })
+        .then(response => {
+            if (response.ok) {
+                return response.blob();
+            }
+            throw new Error('下载失败');
+        })
+        .then(blob => {
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `config_integrated_${new Date().toISOString().slice(0,19).replace(/:/g,'-')}.json`;
+            document.body.appendChild(a);
+            a.click();
+            window.URL.revokeObjectURL(url);
+            document.body.removeChild(a);
+        })
+        .catch(error => {
+            alert('下载失败: ' + error.message);
+        });
+    }
+
+    // 预览文件内容
+    function previewFile(content) {
+        const previewContent = document.getElementById('filePreviewContent');
+        previewContent.textContent = JSON.stringify(content, null, 2);
+        const modal = new bootstrap.Modal(document.getElementById('filePreviewModal'));
+        modal.show();
+    }
+
+    // 下载当前预览的文件
+    function downloadCurrentPreview() {
+        if (!currentExportData) {
+            alert('没有可下载的配置数据');
+            return;
+        }
+        downloadExport();
+    }
+
+    // 验证导入文件
+    function validateImportFile() {
+        const fileInput = document.getElementById('configFile');
+        if (!fileInput.files || fileInput.files.length === 0) {
+            alert('请选择要导入的配置文件');
+            return;
+        }
+
+        const file = fileInput.files[0];
+        const formData = new FormData();
+        formData.append('file', file);
+
+        const previewDiv = document.getElementById('importPreview');
+        previewDiv.innerHTML = `
+            <div class="text-center">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">验证中...</span>
+                </div>
+                <p class="mt-2">正在验证导入文件...</p>
+            </div>
+        `;
+
+        fetch('/api/config/import/validate', {
+            method: 'POST',
+            body: formData
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                currentImportData = data;
+                currentImportValid = data.valid;
+                
+                const metadata = data.metadata || {};
+                const preview = data.preview || {};
+                
+                let previewHtml = `
+                    <div class="alert ${data.valid ? 'alert-success' : 'alert-danger'}">
+                        <i class="bi ${data.valid ? 'bi-check-circle-fill' : 'bi-x-circle-fill'}"></i>
+                        <strong>文件验证${data.valid ? '通过' : '失败'}</strong>
+                        <p class="mb-0 mt-2">
+                            文件名: ${file.name}<br>
+                            版本: ${metadata.version || '未知'}<br>
+                            导出时间: ${metadata.export_timestamp || '未知'}<br>
+                            包含文件: ${preview.config_files ? preview.config_files.root_count + preview.config_files.users_count : '未知'} 个
+                        </p>
+                    </div>
+                `;
+                
+                if (data.errors && data.errors.length > 0) {
+                    previewHtml += `
+                        <div class="alert alert-warning">
+                            <h6>验证错误:</h6>
+                            <ul class="mb-0">
+                    `;
+                    data.errors.forEach(error => {
+                        previewHtml += `<li>${error}</li>`;
+                    });
+                    previewHtml += `
+                            </ul>
+                        </div>
+                    `;
+                }
+                
+                previewDiv.innerHTML = previewHtml;
+                
+                // 启用执行导入按钮
+                document.getElementById('executeImportBtn').disabled = !data.valid;
+                
+            } else {
+                previewDiv.innerHTML = `
+                    <div class="alert alert-danger">
+                        <i class="bi bi-x-circle-fill"></i>
+                        <strong>文件验证失败</strong>
+                        <p class="mb-0 mt-2">${data.error}</p>
+                    </div>
+                `;
+                document.getElementById('executeImportBtn').disabled = true;
+            }
+        })
+        .catch(error => {
+            previewDiv.innerHTML = `
+                <div class="alert alert-danger">
+                    <i class="bi bi-exclamation-triangle"></i>
+                    验证失败: ${error.message}
+                </div>
+            `;
+            document.getElementById('executeImportBtn').disabled = true;
+        });
+    }
+
+    // 执行导入
+    function executeImport() {
+        if (!currentImportData || !currentImportValid) {
+            alert('请先验证导入文件');
+            return;
+        }
+
+        const backup = document.getElementById('backupBeforeImport').checked;
+        const resultDiv = document.getElementById('importResult');
+        resultDiv.innerHTML = `
+            <div class="text-center">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">导入中...</span>
+                </div>
+                <p class="mt-2">正在导入配置...</p>
+            </div>
+        `;
+
+        fetch('/api/config/import/execute', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                config: currentImportData,
+                backup: backup
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                resultDiv.innerHTML = `
+                    <div class="alert alert-success">
+                        <i class="bi bi-check-circle-fill"></i>
+                        <strong>配置导入成功</strong>
+                        <p class="mb-0 mt-2">
+                            ${data.message}<br>
+                            ${data.backup_path ? `备份路径: ${data.backup_path}` : ''}
+                        </p>
+                    </div>
+                `;
+                
+                // 重新加载配置信息
+                setTimeout(() => {
+                    loadConfigInfo();
+                }, 1000);
+                
+            } else {
+                resultDiv.innerHTML = `
+                    <div class="alert alert-danger">
+                        <i class="bi bi-x-circle-fill"></i>
+                        <strong>配置导入失败</strong>
+                        <p class="mb-0 mt-2">${data.error}</p>
+                    </div>
+                `;
+            }
+        })
+        .catch(error => {
+            resultDiv.innerHTML = `
+                <div class="alert alert-danger">
+                    <i class="bi bi-exclamation-triangle"></i>
+                    导入失败: ${error.message}
+                </div>
+            `;
+        });
+    }
+</script>
+{% endblock %}
+

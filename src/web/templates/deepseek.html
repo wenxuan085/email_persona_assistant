@@ -1,0 +1,227 @@
+{% extends "layout.html" %}
+
+{% block title %}DeepSeek 配置{% endblock %}
+
+{% block breadcrumb %}
+<li class="breadcrumb-item"><a href="{{ url_for('index') }}">首页</a></li>
+<li class="breadcrumb-item active">DeepSeek 配置</li>
+{% endblock %}
+
+{% block page_title %}
+<i class="bi bi-robot"></i> DeepSeek API 配置
+{% endblock %}
+
+{% block page_actions %}
+<button class="btn btn-outline-secondary" id="btn-load-default">
+    <i class="bi bi-arrow-clockwise"></i> 重新加载
+</button>
+<button class="btn btn-success" id="btn-save-deepseek">
+    <i class="bi bi-check-circle"></i> 保存配置
+</button>
+{% endblock %}
+
+{% block content %}
+<div class="alert alert-warning">
+    <i class="bi bi-exclamation-triangle"></i> DeepSeek API 密钥可以通过环境变量 <code>DEEPSEEK_API_KEY</code> 设置，也可以在此处填写。如果两者都提供，此处的值将覆盖环境变量。
+</div>
+
+<div class="config-section">
+    <h4><i class="bi bi-key"></i> 认证信息</h4>
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <label for="api_key" class="form-label">API 密钥 (API Key)</label>
+            <input type="password" class="form-control" id="api_key" placeholder="例如: sk-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx">
+            <div class="form-text">DeepSeek API 密钥，留空则使用环境变量。</div>
+        </div>
+        <div class="col-md-6 mb-3">
+            <label for="base_url" class="form-label">API 基础地址 (Base URL)</label>
+            <input type="text" class="form-control" id="base_url" placeholder="例如: https://api.deepseek.com">
+            <div class="form-text">DeepSeek API 的基础 URL，默认为 https://api.deepseek.com。</div>
+        </div>
+    </div>
+</div>
+
+<div class="config-section">
+    <h4><i class="bi bi-gear"></i> 模型与参数</h4>
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <label for="model" class="form-label">模型名称 (Model)</label>
+            <input type="text" class="form-control" id="model" placeholder="例如: deepseek-chat">
+            <div class="form-text">使用的 DeepSeek 模型，如 deepseek-chat。</div>
+        </div>
+        <div class="col-md-6 mb-3">
+            <label for="max_tokens" class="form-label">最大令牌数 (Max Tokens)</label>
+            <input type="number" class="form-control" id="max_tokens" min="1" max="8000" step="1" placeholder="例如: 2000">
+            <div class="form-text">生成回复的最大令牌数。</div>
+        </div>
+    </div>
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <label for="temperature" class="form-label">温度 (Temperature)</label>
+            <input type="number" class="form-control" id="temperature" min="0" max="2" step="0.1" placeholder="例如: 0.7">
+            <div class="form-text">采样温度，控制随机性（0-2）。</div>
+        </div>
+        <div class="col-md-6 mb-3">
+            <label for="timeout_seconds" class="form-label">超时时间 (秒)</label>
+            <input type="number" class="form-control" id="timeout_seconds" min="1" max="300" step="1" placeholder="例如: 60">
+            <div class="form-text">API 请求超时时间（秒）。</div>
+        </div>
+    </div>
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="enable_logging">
+                <label class="form-check-label" for="enable_logging">启用详细日志</label>
+            </div>
+            <div class="form-text">是否记录详细的 API 请求和响应日志。</div>
+        </div>
+    </div>
+</div>
+
+<div class="config-section">
+    <h4><i class="bi bi-code-slash"></i> JSON 原始数据</h4>
+    <p class="text-muted">高级用户可直接编辑 JSON 数据。</p>
+    <div class="mb-3">
+        <pre id="json-editor" class="json-view" contenteditable="true" style="min-height: 300px;"></pre>
+    </div>
+    <div class="alert alert-info">
+        <i class="bi bi-info-circle"></i> 修改上述表单会自动更新 JSON，反之亦然。
+    </div>
+</div>
+
+<div class="d-grid gap-2 d-md-flex justify-content-md-end mt-4">
+    <button class="btn btn-secondary me-md-2" id="btn-reset-form">重置表单</button>
+    <button class="btn btn-primary" id="btn-validate-json">验证 JSON</button>
+    <button class="btn btn-success" id="btn-save-json">保存 JSON</button>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const configName = 'deepseek_config.json';
+        let currentConfig = {};
+
+        // Default values
+        const defaultConfig = {
+            api_key: '',
+            base_url: 'https://api.deepseek.com',
+            model: 'deepseek-chat',
+            max_tokens: 2000,
+            temperature: 0.7,
+            timeout_seconds: 60,
+            enable_logging: true
+        };
+
+        // Load configuration
+        function loadConfig() {
+            ConfigEditor.loadConfig(configName)
+                .then(config => {
+                    currentConfig = config;
+                    populateForm(config);
+                    updateJSONPreview();
+                })
+                .catch(error => {
+                    console.error('Failed to load config', error);
+                    // Fallback to default structure
+                    currentConfig = { ...defaultConfig };
+                    populateForm(currentConfig);
+                    updateJSONPreview();
+                });
+        }
+
+        // Populate form fields
+        function populateForm(config) {
+            document.getElementById('api_key').value = config.api_key || '';
+            document.getElementById('base_url').value = config.base_url || defaultConfig.base_url;
+            document.getElementById('model').value = config.model || defaultConfig.model;
+            document.getElementById('max_tokens').value = config.max_tokens || defaultConfig.max_tokens;
+            document.getElementById('temperature').value = config.temperature || defaultConfig.temperature;
+            document.getElementById('timeout_seconds').value = config.timeout_seconds || defaultConfig.timeout_seconds;
+            document.getElementById('enable_logging').checked = config.enable_logging !== false;
+        }
+
+        // Update JSON preview based on form
+        function updateJSONPreview() {
+            const config = gatherFormData();
+            document.getElementById('json-editor').textContent = ConfigEditor.formatJSON(config);
+        }
+
+        // Gather data from form fields
+        function gatherFormData() {
+            return {
+                api_key: document.getElementById('api_key').value,
+                base_url: document.getElementById('base_url').value,
+                model: document.getElementById('model').value,
+                max_tokens: parseInt(document.getElementById('max_tokens').value) || defaultConfig.max_tokens,
+                temperature: parseFloat(document.getElementById('temperature').value) || defaultConfig.temperature,
+                timeout_seconds: parseInt(document.getElementById('timeout_seconds').value) || defaultConfig.timeout_seconds,
+                enable_logging: document.getElementById('enable_logging').checked
+            };
+        }
+
+        // Update form when JSON is edited manually
+        document.getElementById('json-editor').addEventListener('input', function() {
+            try {
+                const json = JSON.parse(this.textContent);
+                currentConfig = json;
+                populateForm(json);
+            } catch (e) {
+                // Ignore invalid JSON during typing
+            }
+        });
+
+        // Save via form
+        document.getElementById('btn-save-deepseek').addEventListener('click', function() {
+            const config = gatherFormData();
+            ConfigEditor.saveConfig(configName, config)
+                .then(() => loadConfig())
+                .catch(error => console.error(error));
+        });
+
+        // Save via JSON editor
+        document.getElementById('btn-save-json').addEventListener('click', function() {
+            try {
+                const jsonText = document.getElementById('json-editor').textContent;
+                const config = JSON.parse(jsonText);
+                ConfigEditor.saveConfig(configName, config)
+                    .then(() => loadConfig())
+                    .catch(error => console.error(error));
+            } catch (e) {
+                ConfigEditor.showToast('JSON 格式无效: ' + e.message, 'danger');
+            }
+        });
+
+        // Validate JSON
+        document.getElementById('btn-validate-json').addEventListener('click', function() {
+            try {
+                const jsonText = document.getElementById('json-editor').textContent;
+                JSON.parse(jsonText);
+                ConfigEditor.showToast('JSON 格式正确', 'success');
+            } catch (e) {
+                ConfigEditor.showToast('JSON 格式错误: ' + e.message, 'danger');
+            }
+        });
+
+        // Reset form
+        document.getElementById('btn-reset-form').addEventListener('click', function() {
+            if (confirm('确定要重置表单吗？未保存的更改将丢失。')) {
+                loadConfig();
+            }
+        });
+
+        // Reload button
+        document.getElementById('btn-load-default').addEventListener('click', loadConfig);
+
+        // Update JSON when form fields change
+        const formFields = document.querySelectorAll('input, select, textarea');
+        formFields.forEach(field => {
+            field.addEventListener('change', updateJSONPreview);
+            field.addEventListener('input', updateJSONPreview);
+        });
+
+        // Initial load
+        loadConfig();
+    });
+</script>
+{% endblock %}

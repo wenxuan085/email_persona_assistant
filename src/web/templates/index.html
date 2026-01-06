@@ -1,0 +1,452 @@
+{% extends "layout.html" %}
+
+{% block title %}仪表板{% endblock %}
+
+{% block breadcrumb %}
+<li class="breadcrumb-item active">仪表板</li>
+{% endblock %}
+
+{% block page_title %}
+<i class="bi bi-speedometer2"></i> 配置概览
+{% endblock %}
+
+{% block page_actions %}
+<a href="{{ url_for('config_page', page='accounts') }}" class="btn btn-outline-primary">
+    <i class="bi bi-plus-circle"></i> 添加账户
+</a>
+{% endblock %}
+
+{% block content %}
+{% if degraded_mode %}
+<!-- Degraded Mode Warning -->
+<div class="row">
+    <div class="col-12">
+        <div class="alert alert-danger" role="alert">
+            <h4 class="alert-heading"><i class="bi bi-exclamation-triangle-fill"></i> 降级模式运行中</h4>
+            <p><strong>原因:</strong> {{ degraded_reason }}</p>
+            <p>所有账户初始化失败，邮件助手无法处理邮件。当前仅提供Web配置界面。</p>
+            <hr>
+            <p class="mb-0">
+                <strong>解决步骤:</strong>
+                <ol>
+                    <li>检查Microsoft Outlook是否已安装并登录</li>
+                    <li>安装pywin32库: <code>pip install pywin32</code></li>
+                    <li>检查Outlook COM组件是否可用</li>
+                    <li>考虑切换到Graph API模式（需要OAuth配置）</li>
+                </ol>
+            </p>
+            <div class="mt-3">
+                <button class="btn btn-outline-danger" id="btn-show-error-details">显示详细错误信息</button>
+                <a href="{{ url_for('config_page', page='accounts') }}" class="btn btn-primary">检查账户配置</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Error Details (Hidden by default) -->
+<div class="row mb-4" id="error-details" style="display: none;">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header bg-danger text-white">
+                <h5 class="mb-0"><i class="bi bi-bug-fill"></i> 账户初始化失败详情</h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>账户ID</th>
+                                <th>账户名称</th>
+                                <th>错误类型</th>
+                                <th>失败组件</th>
+                                <th>错误信息</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for failed in failed_accounts %}
+                            <tr>
+                                <td><code>{{ failed.account_id }}</code></td>
+                                <td>{{ failed.account_name }}</td>
+                                <td><span class="badge bg-danger">{{ failed.error_type }}</span></td>
+                                <td><span class="badge bg-warning">{{ failed.component }}</span></td>
+                                <td><small class="text-muted">{{ failed.error_message }}</small></td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<div class="row">
+    <!-- Accounts Summary -->
+    <div class="col-md-4 mb-4">
+        <div class="card h-100">
+            <div class="card-header {% if degraded_mode %}bg-danger text-white{% else %}bg-primary text-white{% endif %}">
+                <h5 class="mb-0"><i class="bi bi-person-badge"></i> 账户管理</h5>
+            </div>
+            <div class="card-body">
+                <h2 class="display-6" id="account-count">--</h2>
+                <p class="card-text">已配置的邮箱账户数量。</p>
+                {% if degraded_mode %}
+                <div class="alert alert-warning small">
+                    <i class="bi bi-exclamation-circle"></i> 降级模式下账户无法处理邮件
+                </div>
+                {% endif %}
+                <a href="{{ url_for('config_page', page='accounts') }}" class="btn {% if degraded_mode %}btn-danger{% else %}btn-primary{% endif %}">管理账户</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Outlook Config Status -->
+    <div class="col-md-4 mb-4">
+        <div class="card h-100">
+            <div class="card-header bg-success text-white">
+                <h5 class="mb-0"><i class="bi bi-microsoft"></i> Outlook 配置</h5>
+            </div>
+            <div class="card-body">
+                <h2 class="display-6" id="outlook-status">--</h2>
+                <p class="card-text">检查 Outlook API 配置是否完整。</p>
+                <a href="{{ url_for('config_page', page='outlook') }}" class="btn btn-success">编辑配置</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Persona Status -->
+    <div class="col-md-4 mb-4">
+        <div class="card h-100">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0"><i class="bi bi-robot"></i> 人设配置</h5>
+            </div>
+            <div class="card-body">
+                <h2 class="display-6" id="persona-status">--</h2>
+                <p class="card-text">当前激活的人设配置。</p>
+                <a href="{{ url_for('config_page', page='persona') }}" class="btn btn-info">编辑人设</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <!-- Config Files List -->
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-folder"></i> 配置文件列表</h5>
+            </div>
+            <div class="card-body">
+                <p>以下为 config 目录中的所有配置文件。点击文件名可直接编辑。</p>
+                <div class="list-group" id="config-files-list">
+                    <div class="text-center">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">加载中...</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-lightning"></i> 快捷操作</h5>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <a href="{{ url_for('config_page', page='accounts') }}" class="btn btn-outline-primary">
+                        <i class="bi bi-plus-circle"></i> 添加新账户
+                    </a>
+                    <a href="{{ url_for('config_page', page='whitelist') }}" class="btn btn-outline-secondary">
+                        <i class="bi bi-list-check"></i> 编辑白名单
+                    </a>
+                    <a href="{{ url_for('config_page', page='triggers') }}" class="btn btn-outline-warning">
+                        <i class="bi bi-clock-history"></i> 调整触发规则
+                    </a>
+                    <button class="btn btn-outline-danger" id="btn-validate-config">
+                        <i class="bi bi-check-circle"></i> 验证所有配置
+                    </button>
+                    <button class="btn btn-primary" id="btn-run-diagnostic">
+                        <i class="bi bi-clipboard-check"></i> 一键自检
+                    </button>
+                </div>
+                <hr>
+                <h6>系统信息</h6>
+                <ul class="list-unstyled small">
+                    <li><strong>配置文件目录:</strong> <code>{{ config_dir }}</code></li>
+                    <li><strong>Flask 服务器:</strong> 运行中</li>
+                    <li><strong>当前时间:</strong> <span id="current-time">--</span></li>
+                    <li><strong>项目版本:</strong> <span id="version-info">加载中...</span></li>
+                    <li><strong>API提供商:</strong> <span id="api-provider">加载中...</span></li>
+                    <li><strong>更新状态:</strong> <span id="update-status">加载中...</span></li>
+                </ul>
+                <div class="mt-2">
+                    <button class="btn btn-sm btn-outline-info" id="btn-check-updates">
+                        <i class="bi bi-arrow-clockwise"></i> 检查更新
+                    </button>
+                    <button class="btn btn-sm btn-outline-secondary" id="btn-version-settings">
+                        <i class="bi bi-gear"></i> 版本设置
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 诊断模态框 -->
+<div class="modal fade" id="diagnosticModal" tabindex="-1" aria-labelledby="diagnosticModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="diagnosticModalLabel"><i class="bi bi-clipboard-check"></i> 系统诊断</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <!-- 总体进度 -->
+                <div class="mb-4">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span>总体进度</span>
+                        <span id="diagnostic-progress-text">0%</span>
+                    </div>
+                    <div class="progress" style="height: 20px;">
+                        <div id="diagnostic-progress-bar" class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" style="width: 0%" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <!-- 左侧：步骤列表 -->
+                    <div class="col-md-6">
+                        <h6><i class="bi bi-list-task"></i> 检查步骤</h6>
+                        <div class="list-group" id="diagnostic-steps-list">
+                            <!-- 步骤将由JavaScript动态生成 -->
+                            <div class="list-group-item d-flex justify-content-between align-items-center">
+                                <span>加载中...</span>
+                                <span class="badge bg-secondary">等待</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 右侧：日志和详细信息 -->
+                    <div class="col-md-6">
+                        <h6><i class="bi bi-journal-text"></i> 实时日志</h6>
+                        <div class="card">
+                            <div class="card-body p-2">
+                                <pre id="diagnostic-log" class="mb-0" style="font-size: 0.8rem; max-height: 300px; overflow-y: auto;">等待诊断开始...</pre>
+                            </div>
+                        </div>
+
+                        <!-- 错误指引（仅当有错误时显示） -->
+                        <div class="mt-3" id="diagnostic-guidance" style="display: none;">
+                            <h6><i class="bi bi-lightbulb"></i> 修复指引</h6>
+                            <div class="alert alert-warning" id="guidance-content">
+                                <!-- 指引内容动态填充 -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary" id="btn-start-diagnostic">开始诊断</button>
+                <button type="button" class="btn btn-danger" id="btn-cancel-diagnostic" disabled>取消诊断</button>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Show/hide error details in degraded mode
+        const errorDetailsBtn = document.getElementById('btn-show-error-details');
+        if (errorDetailsBtn) {
+            errorDetailsBtn.addEventListener('click', function() {
+                const errorDetails = document.getElementById('error-details');
+                if (errorDetails.style.display === 'none') {
+                    errorDetails.style.display = 'block';
+                    this.textContent = '隐藏详细错误信息';
+                } else {
+                    errorDetails.style.display = 'none';
+                    this.textContent = '显示详细错误信息';
+                }
+            });
+        }
+
+        // Load account count
+        fetch('/api/accounts')
+            .then(response => response.json())
+            .then(data => {
+                document.getElementById('account-count').textContent = data.accounts.length;
+                const enabled = data.accounts.filter(a => a.enabled).length;
+                document.getElementById('account-count').innerHTML +=
+                    ` <small class="text-muted">(${enabled} 个启用)</small>`;
+            })
+            .catch(err => console.error(err));
+
+        // Load Outlook config status
+        fetch('/api/config/outlook_config.json')
+            .then(response => response.ok ? response.json() : Promise.reject())
+            .then(config => {
+                const mode = config.mode || 'graph';
+                let filled = false;
+                let statusText = '';
+                
+                if (mode === 'graph') {
+                    // Graph API模式：检查client_id是否已配置
+                    filled = config.client_id && config.client_id !== 'YOUR_CLIENT_ID';
+                    statusText = filled ? 'Graph API已配置' : 'Graph API需配置';
+                } else {
+                    // COM模式：检查是否有基本配置
+                    filled = true; // COM模式只要有配置文件就认为已配置
+                    statusText = 'COM模式已配置';
+                }
+                
+                document.getElementById('outlook-status').textContent = statusText;
+                document.getElementById('outlook-status').className =
+                    filled ? 'display-6 text-success' : 'display-6 text-warning';
+            })
+            .catch(() => {
+                document.getElementById('outlook-status').textContent = '配置文件缺失';
+                document.getElementById('outlook-status').className = 'display-6 text-danger';
+            });
+
+        // Load persona status
+        fetch('/api/config/persona_selection.json')
+            .then(response => response.ok ? response.json() : Promise.reject())
+            .then(selection => {
+                document.getElementById('persona-status').textContent = selection.selected_persona || '默认';
+            })
+            .catch(() => {
+                document.getElementById('persona-status').textContent = '默认';
+            });
+
+        // Load config files list
+        fetch('/api/config/files')
+            .then(response => response.json())
+            .then(files => {
+                const list = document.getElementById('config-files-list');
+                list.innerHTML = '';
+                files.forEach(file => {
+                    const ext = file.split('.').pop();
+                    let icon = 'bi-file-text';
+                    if (ext === 'json') icon = 'bi-file-code';
+                    if (ext === 'txt') icon = 'bi-file-earmark-text';
+                    const item = document.createElement('a');
+                    item.href = `/config/${file.replace('.json', '').replace('.txt', '')}`;
+                    item.className = 'list-group-item list-group-item-action d-flex justify-content-between align-items-center';
+                    item.innerHTML = `
+                        <span><i class="bi ${icon} me-2"></i> ${file}</span>
+                        <span class="badge bg-secondary rounded-pill">${ext}</span>
+                    `;
+                    list.appendChild(item);
+                });
+            })
+            .catch(err => console.error(err));
+
+        // Update current time
+        function updateTime() {
+            const now = new Date();
+            document.getElementById('current-time').textContent = now.toLocaleString('zh-CN');
+        }
+        updateTime();
+        setInterval(updateTime, 1000);
+
+        // Validate config button
+        document.getElementById('btn-validate-config').addEventListener('click', function() {
+            ConfigEditor.showToast('验证功能尚未实现', 'info');
+        });
+
+        // Load degraded status if in degraded mode
+        {% if degraded_mode %}
+        fetch('/api/degraded/status')
+            .then(response => response.ok ? response.json() : Promise.reject())
+            .then(data => {
+                console.log('Degraded mode status:', data);
+                // Update UI with additional degraded mode info if needed
+            })
+            .catch(err => console.error('Failed to load degraded status:', err));
+        {% endif %}
+
+        // Load version information
+        function loadVersionInfo() {
+            fetch('/api/version/info')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        const versionInfo = data.version_info;
+                        document.getElementById('version-info').textContent = versionInfo.current_version;
+                        
+                        // Update API provider
+                        const apiProvider = versionInfo.system_status?.api_provider || '未知';
+                        document.getElementById('api-provider').textContent = apiProvider;
+                        
+                        // Update update status
+                        const updateStatus = versionInfo.update_available ?
+                            `<span class="badge bg-warning">有新版本 ${versionInfo.latest_version}</span>` :
+                            `<span class="badge bg-success">已是最新</span>`;
+                        document.getElementById('update-status').innerHTML = updateStatus;
+                    } else {
+                        document.getElementById('version-info').textContent = '加载失败';
+                        document.getElementById('api-provider').textContent = '未知';
+                        document.getElementById('update-status').innerHTML = '<span class="badge bg-secondary">未知</span>';
+                    }
+                })
+                .catch(err => {
+                    console.error('加载版本信息失败:', err);
+                    document.getElementById('version-info').textContent = '加载失败';
+                    document.getElementById('api-provider').textContent = '未知';
+                    document.getElementById('update-status').innerHTML = '<span class="badge bg-secondary">未知</span>';
+                });
+        }
+
+        // Check for updates
+        document.getElementById('btn-check-updates').addEventListener('click', function() {
+            const btn = this;
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '<i class="bi bi-arrow-clockwise"></i> 检查中...';
+            btn.disabled = true;
+            
+            fetch('/api/version/check_update')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        const updateInfo = data.update_info;
+                        if (updateInfo.update_available) {
+                            ConfigEditor.showToast(`发现新版本 ${updateInfo.latest_version}`, 'info');
+                            document.getElementById('update-status').innerHTML =
+                                `<span class="badge bg-warning">有新版本 ${updateInfo.latest_version}</span>`;
+                        } else {
+                            ConfigEditor.showToast('已是最新版本', 'success');
+                            document.getElementById('update-status').innerHTML =
+                                `<span class="badge bg-success">已是最新</span>`;
+                        }
+                    } else {
+                        ConfigEditor.showToast(`检查更新失败: ${data.error}`, 'error');
+                    }
+                })
+                .catch(err => {
+                    ConfigEditor.showToast('检查更新失败', 'error');
+                    console.error('检查更新失败:', err);
+                })
+                .finally(() => {
+                    btn.innerHTML = originalText;
+                    btn.disabled = false;
+                });
+        });
+
+        // Version settings button
+        document.getElementById('btn-version-settings').addEventListener('click', function() {
+            ConfigEditor.showToast('版本设置功能开发中', 'info');
+        });
+
+        // Load version info on page load
+        loadVersionInfo();
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,7 @@
+{
+  "auto_update": false,
+  "update_check_interval_hours": 24,
+  "last_update_check": null,
+  "update_channel": "stable",
+  "notified_versions": []
+}

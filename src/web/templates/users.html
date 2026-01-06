@@ -1,0 +1,373 @@
+{% extends "layout.html" %}
+
+{% block title %}用户管理{% endblock %}
+
+{% block breadcrumb %}
+<li class="breadcrumb-item"><a href="{{ url_for('index') }}">首页</a></li>
+<li class="breadcrumb-item active">用户管理</li>
+{% endblock %}
+
+{% block page_title %}
+<i class="bi bi-people"></i> 用户管理
+{% endblock %}
+
+{% block page_actions %}
+<button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#userModal">
+    <i class="bi bi-person-plus"></i> 添加用户
+</button>
+{% endblock %}
+
+{% block content %}
+<div class="alert alert-info">
+    <i class="bi bi-info-circle"></i> 此处管理系统用户。每个用户可以拥有多个邮箱账户，并共享API设置和节日配置。
+</div>
+
+<!-- Users Table -->
+<div class="card mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">用户列表</h5>
+        <span class="badge bg-primary rounded-pill" id="user-count">0 个用户</span>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover" id="users-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>名称</th>
+                        <th>邮箱</th>
+                        <th>状态</th>
+                        <th>邮箱数量</th>
+                        <th>API配置</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- Data will be populated by JavaScript -->
+                    <tr id="loading-row">
+                        <td colspan="7" class="text-center">
+                            <div class="spinner-border text-primary" role="status">
+                                <span class="visually-hidden">加载中...</span>
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Add/Edit User Modal -->
+<div class="modal fade" id="userModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalTitle">添加新用户</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="userForm" data-unsaved-warning>
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="userId" class="form-label">用户 ID <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="userId" name="id" required
+                                    placeholder="例如: default, alice, bob">
+                                <div class="form-text">唯一标识符，仅允许字母、数字和下划线。</div>
+                            </div>
+                            <div class="mb-3">
+                                <label for="userName" class="form-label">显示名称 <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="userName" name="name" required
+                                    placeholder="例如: 默认用户">
+                            </div>
+                            <div class="mb-3">
+                                <label for="userEmail" class="form-label">用户邮箱</label>
+                                <input type="email" class="form-control" id="userEmail" name="email"
+                                    placeholder="例如: user@example.com">
+                                <div class="form-text">用于标识用户的邮箱地址。</div>
+                            </div>
+                            <div class="mb-3 form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="userEnabled" name="enabled" checked>
+                                <label class="form-check-label" for="userEnabled">启用用户</label>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="deepseekApiKey" class="form-label">DeepSeek API密钥</label>
+                                <input type="password" class="form-control" id="deepseekApiKey" name="deepseek_api_key"
+                                    placeholder="留空则使用环境变量">
+                            </div>
+                            <div class="mb-3">
+                                <label for="deepseekBaseUrl" class="form-label">DeepSeek API基础URL</label>
+                                <input type="text" class="form-control" id="deepseekBaseUrl" name="deepseek_base_url"
+                                    placeholder="https://api.deepseek.com">
+                            </div>
+                            <div class="mb-3">
+                                <label for="mcpServerUrl" class="form-label">MCP服务器地址</label>
+                                <input type="text" class="form-control" id="mcpServerUrl" name="mcp_server_url"
+                                    placeholder="http://localhost:8000">
+                            </div>
+                            <div class="mb-3">
+                                <label for="mcpNamespace" class="form-label">MCP命名空间</label>
+                                <input type="text" class="form-control" id="mcpNamespace" name="mcp_namespace"
+                                    placeholder="留空则使用默认">
+                                <div class="form-text">用于隔离不同用户的记忆存储。</div>
+                            </div>
+                            <div class="mb-3">
+                                <label for="festivalsConfig" class="form-label">节日配置文件</label>
+                                <input type="text" class="form-control" id="festivalsConfig" name="festivals_config"
+                                    value="festivals.json">
+                                <div class="form-text">相对于 config 目录的路径。</div>
+                            </div>
+                            <div class="mb-3">
+                                <label for="userDescription" class="form-label">描述</label>
+                                <textarea class="form-control" id="userDescription" name="description" rows="2"
+                                    placeholder="用户描述信息"></textarea>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary">保存用户</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Danger Zone -->
+<div class="card border-danger">
+    <div class="card-header bg-danger text-white">
+        <h5 class="mb-0"><i class="bi bi-exclamation-triangle"></i> 危险操作</h5>
+    </div>
+    <div class="card-body">
+        <p class="card-text">删除用户将同时删除该用户的所有邮箱配置。</p>
+        <button class="btn btn-outline-danger" id="btn-reload-users">
+            <i class="bi bi-arrow-clockwise"></i> 重新加载用户列表
+        </button>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const modal = new bootstrap.Modal(document.getElementById('userModal'));
+        const userForm = document.getElementById('userForm');
+        let editingUserId = null;
+
+        // Load and display users
+        function loadUsers() {
+            const tbody = document.querySelector('#users-table tbody');
+            tbody.innerHTML = `
+                <tr id="loading-row">
+                    <td colspan="7" class="text-center">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">加载中...</span>
+                        </div>
+                    </td>
+                </tr>
+            `;
+
+            fetch('/api/users')
+                .then(response => response.json())
+                .then(data => {
+                    const users = data.users;
+                    document.getElementById('user-count').textContent = `${users.length} 个用户`;
+
+                    if (users.length === 0) {
+                        tbody.innerHTML = `
+                            <tr>
+                                <td colspan="7" class="text-center text-muted">
+                                    <i class="bi bi-people"></i> 暂无用户，请添加第一个用户。
+                                </td>
+                            </tr>
+                        `;
+                        return;
+                    }
+
+                    let html = '';
+                    users.forEach(user => {
+                        const enabledBadge = user.enabled 
+                            ? '<span class="badge bg-success">已启用</span>'
+                            : '<span class="badge bg-secondary">已禁用</span>';
+                        
+                        const apiConfig = user.api_config || {};
+                        const hasApiKey = apiConfig.deepseek_api_key ? '是' : '否';
+                        
+                        html += `
+                            <tr data-user-id="${user.id}">
+                                <td><code>${user.id}</code></td>
+                                <td><strong>${user.name}</strong></td>
+                                <td><small>${user.email || '未设置'}</small></td>
+                                <td>${enabledBadge}</td>
+                                <td>
+                                    <a href="/mailboxes?user_id=${user.id}" class="btn btn-sm btn-outline-info">
+                                        <i class="bi bi-envelope"></i> 查看邮箱
+                                    </a>
+                                </td>
+                                <td>
+                                    <span class="badge bg-info">API: ${hasApiKey}</span>
+                                    ${apiConfig.mcp_namespace ? `<span class="badge bg-secondary">NS: ${apiConfig.mcp_namespace}</span>` : ''}
+                                </td>
+                                <td>
+                                    <div class="btn-group btn-group-sm">
+                                        <button class="btn btn-outline-primary btn-edit" data-id="${user.id}" title="编辑">
+                                            <i class="bi bi-pencil"></i>
+                                        </button>
+                                        <button class="btn btn-outline-success btn-manage-mailboxes" data-id="${user.id}" title="管理邮箱">
+                                            <i class="bi bi-envelope-plus"></i>
+                                        </button>
+                                        <button class="btn btn-outline-danger btn-delete" data-id="${user.id}" data-name="${user.name}" title="删除">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        `;
+                    });
+                    tbody.innerHTML = html;
+
+                    // Attach event listeners
+                    document.querySelectorAll('.btn-edit').forEach(btn => {
+                        btn.addEventListener('click', () => editUser(btn.dataset.id));
+                    });
+                    document.querySelectorAll('.btn-manage-mailboxes').forEach(btn => {
+                        btn.addEventListener('click', () => {
+                            window.location.href = `/mailboxes?user_id=${btn.dataset.id}`;
+                        });
+                    });
+                    document.querySelectorAll('.btn-delete').forEach(btn => {
+                        btn.addEventListener('click', () => deleteUser(btn.dataset.id, btn.dataset.name));
+                    });
+                })
+                .catch(error => {
+                    console.error(error);
+                    tbody.innerHTML = `
+                        <tr>
+                            <td colspan="7" class="text-center text-danger">
+                                <i class="bi bi-exclamation-triangle"></i> 加载失败: ${error.message}
+                            </td>
+                        </tr>
+                    `;
+                });
+        }
+
+        // Populate modal with user data for editing
+        function editUser(userId) {
+            fetch(`/api/users/${userId}`)
+                .then(response => response.json())
+                .then(user => {
+                    if (!user) {
+                        ConfigEditor.showToast('用户未找到', 'danger');
+                        return;
+                    }
+
+                    editingUserId = userId;
+                    document.getElementById('modalTitle').textContent = `编辑用户: ${userId}`;
+                    document.getElementById('userId').value = user.id;
+                    document.getElementById('userName').value = user.name;
+                    document.getElementById('userEmail').value = user.email || '';
+                    document.getElementById('userEnabled').checked = user.enabled !== false;
+                    document.getElementById('userDescription').value = user.description || '';
+                    document.getElementById('festivalsConfig').value = user.festivals_config || 'festivals.json';
+
+                    // API配置
+                    const apiConfig = user.api_config || {};
+                    document.getElementById('deepseekApiKey').value = apiConfig.deepseek_api_key || '';
+                    document.getElementById('deepseekBaseUrl').value = apiConfig.deepseek_base_url || '';
+                    document.getElementById('mcpServerUrl').value = apiConfig.mcp_server_url || '';
+                    document.getElementById('mcpNamespace').value = apiConfig.mcp_namespace || '';
+
+                    // Disable ID field when editing
+                    document.getElementById('userId').readOnly = true;
+                    modal.show();
+                })
+                .catch(error => {
+                    ConfigEditor.showToast(`加载用户失败: ${error.message}`, 'danger');
+                });
+        }
+
+        // Delete user
+        function deleteUser(userId, userName) {
+            if (!confirm(`确定要删除用户 "${userName}" 吗？此操作将同时删除该用户的所有邮箱配置。`)) {
+                return;
+            }
+
+            fetch(`/api/users/${userId}`, {
+                method: 'DELETE'
+            })
+            .then(response => {
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                return response.json();
+            })
+            .then(result => {
+                ConfigEditor.showToast(result.message, 'success');
+                loadUsers();
+            })
+            .catch(error => {
+                ConfigEditor.showToast(`删除失败: ${error.message}`, 'danger');
+            });
+        }
+
+        // Handle form submission
+        userForm.addEventListener('submit', function(event) {
+            event.preventDefault();
+            const formData = new FormData(this);
+            const user = {
+                id: formData.get('id'),
+                name: formData.get('name'),
+                email: formData.get('email'),
+                enabled: formData.get('enabled') === 'on',
+                description: formData.get('description'),
+                festivals_config: formData.get('festivals_config') || 'festivals.json',
+                api_config: {
+                    deepseek_api_key: formData.get('deepseek_api_key') || null,
+                    deepseek_base_url: formData.get('deepseek_base_url') || 'https://api.deepseek.com',
+                    mcp_server_url: formData.get('mcp_server_url') || 'http://localhost:8000',
+                    mcp_namespace: formData.get('mcp_namespace') || null
+                }
+            };
+
+            const url = editingUserId ? `/api/users/${editingUserId}` : '/api/users';
+            const method = editingUserId ? 'PUT' : 'POST';
+
+            fetch(url, {
+                method: method,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(user)
+            })
+            .then(response => {
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                return response.json();
+            })
+            .then(result => {
+                ConfigEditor.showToast(result.message, 'success');
+                modal.hide();
+                loadUsers();
+                editingUserId = null;
+                userForm.reset();
+                document.getElementById('userId').readOnly = false;
+            })
+            .catch(error => {
+                ConfigEditor.showToast(`保存失败: ${error.message}`, 'danger');
+            });
+        });
+
+        // Reset form when modal is hidden
+        document.getElementById('userModal').addEventListener('hidden.bs.modal', function() {
+            editingUserId = null;
+            userForm.reset();
+            document.getElementById('modalTitle').textContent = '添加新用户';
+            document.getElementById('userId').readOnly = false;
+        });
+
+        // Reload users button
+        document.getElementById('btn-reload-users').addEventListener('click', loadUsers);
+
+        // Initial load
+        loadUsers();
+    });
+</script>
+{% endblock %}

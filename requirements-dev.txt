@@ -1,0 +1,96 @@
+# 开发依赖 - 延时回复功能专用
+
+# 测试框架
+pytest>=7.0.0
+pytest-cov>=4.0.0
+pytest-mock>=3.10.0
+pytest-asyncio>=0.21.0
+
+# 代码质量
+black>=22.0.0
+flake8>=5.0.0
+mypy>=1.0.0
+isort>=5.12.0
+pre-commit>=3.0.0
+
+# 类型注解
+types-requests>=2.31.0
+types-pytz>=2022.7.0
+types-pyyaml>=6.0.0
+
+# 文档生成
+sphinx>=6.0.0
+sphinx-rtd-theme>=1.2.0
+myst-parser>=1.0.0
+
+# 性能分析
+memory-profiler>=0.60.0
+line-profiler>=4.0.0
+
+# 调试工具
+ipython>=8.0.0
+ipdb>=0.13.0
+
+# 测试数据
+faker>=18.0.0
+factory-boy>=3.2.0
+
+# API测试
+httpx>=0.24.0
+pytest-httpx>=0.21.0
+
+# 数据库测试
+pytest-sqlalchemy>=1.5.0
+
+# 覆盖率报告
+coverage>=7.0.0
+
+# 代码安全
+bandit>=1.7.0
+safety>=2.0.0
+
+# 依赖管理
+pip-tools>=6.12.0
+pipdeptree>=2.7.0
+
+# 构建工具
+build>=0.10.0
+twine>=4.0.0
+
+# 容器化测试
+docker>=6.0.0
+
+# 环境管理
+python-dotenv>=1.0.0
+
+# 延时回复功能特定测试工具
+# 模拟时间测试
+freezegun>=1.2.0
+
+# 任务调度测试
+APScheduler[testing]>=3.10.0
+
+# 系统监控测试
+psutil>=5.9.0
+
+# Web界面测试
+selenium>=4.10.0
+pytest-selenium>=4.0.0
+
+# 性能测试
+locust>=2.15.0
+
+# 集成测试
+pytest-docker>=1.0.0
+
+# 代码格式化检查
+yapf>=0.32.0
+
+# 文档检查
+doc8>=1.1.0
+pydocstyle>=6.3.0
+
+# 版本管理相关
+bump2version>=1.0.0
+setuptools>=65.0.0
+wheel>=0.38.0

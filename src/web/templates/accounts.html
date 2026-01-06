@@ -1,0 +1,424 @@
+{% extends "layout.html" %}
+
+{% block title %}账户管理{% endblock %}
+
+{% block breadcrumb %}
+<li class="breadcrumb-item"><a href="{{ url_for('index') }}">首页</a></li>
+<li class="breadcrumb-item active">账户管理</li>
+{% endblock %}
+
+{% block page_title %}
+<i class="bi bi-person-badge"></i> 邮箱账户管理
+{% endblock %}
+
+{% block page_actions %}
+<button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addAccountModal">
+    <i class="bi bi-plus-circle"></i> 添加账户
+</button>
+{% endblock %}
+
+{% block content %}
+<div class="alert alert-info">
+    <i class="bi bi-info-circle"></i> 此处管理所有 Outlook 邮箱账户。每个账户可以独立配置人设、白名单和触发规则。
+</div>
+
+<!-- Accounts Table -->
+<div class="card mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">账户列表</h5>
+        <span class="badge bg-primary rounded-pill" id="account-count">0 个账户</span>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover" id="accounts-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>名称</th>
+                        <th>状态</th>
+                        <th>Outlook 配置</th>
+                        <th>人设配置</th>
+                        <th>白名单</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- Data will be populated by JavaScript -->
+                    <tr id="loading-row">
+                        <td colspan="7" class="text-center">
+                            <div class="spinner-border text-primary" role="status">
+                                <span class="visually-hidden">加载中...</span>
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Add/Edit Account Modal -->
+<div class="modal fade" id="accountModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalTitle">添加新账户</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="accountForm" data-unsaved-warning>
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="accountId" class="form-label">账户 ID <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="accountId" name="id" required
+                                    placeholder="例如: default, work, personal">
+                                <div class="form-text">唯一标识符，仅允许字母、数字和下划线。</div>
+                            </div>
+                            <div class="mb-3">
+                                <label for="accountName" class="form-label">显示名称 <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="accountName" name="name" required
+                                    placeholder="例如: 默认账户">
+                            </div>
+                            <div class="mb-3 form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="accountEnabled" name="enabled" checked>
+                                <label class="form-check-label" for="accountEnabled">启用账户</label>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="outlookConfig" class="form-label">Outlook 配置文件</label>
+                                <input type="text" class="form-control" id="outlookConfig" name="outlook_config"
+                                    value="outlook_config.json">
+                                <div class="form-text">相对于 config 目录的路径。</div>
+                            </div>
+                            <div class="mb-3">
+                                <label for="personaConfig" class="form-label">人设配置文件</label>
+                                <input type="text" class="form-control" id="personaConfig" name="persona_config"
+                                    value="persona.json">
+                            </div>
+                            <div class="mb-3">
+                                <label for="sendersFile" class="form-label">白名单文件</label>
+                                <input type="text" class="form-control" id="sendersFile" name="senders_file"
+                                    value="senders.txt">
+                            </div>
+                            <div class="mb-3">
+                                <label for="memoryDbSuffix" class="form-label">记忆数据库后缀</label>
+                                <input type="text" class="form-control" id="memoryDbSuffix" name="memory_db_suffix"
+                                    placeholder="留空则使用 'default'">
+                            </div>
+                            <div class="mb-3">
+                                <label for="triggersConfig" class="form-label">触发器配置文件</label>
+                                <input type="text" class="form-control" id="triggersConfig" name="triggers_config"
+                                    value="triggers.json">
+                            </div>
+                            <div class="mb-3">
+                                <label for="deepseekApiKey" class="form-label">DeepSeek API密钥</label>
+                                <input type="password" class="form-control" id="deepseekApiKey" name="deepseek_api_key"
+                                    placeholder="留空则使用环境变量">
+                            </div>
+                            <div class="mb-3">
+                                <label for="deepseekBaseUrl" class="form-label">DeepSeek API基础URL</label>
+                                <input type="text" class="form-control" id="deepseekBaseUrl" name="deepseek_base_url"
+                                    placeholder="https://api.deepseek.com">
+                            </div>
+                            <div class="mb-3">
+                                <label for="mcpServerUrl" class="form-label">MCP服务器地址</label>
+                                <input type="text" class="form-control" id="mcpServerUrl" name="mcp_server_url"
+                                    placeholder="http://localhost:8000">
+                            </div>
+                            <div class="mb-3">
+                                <label for="mcpNamespace" class="form-label">MCP命名空间（可选）</label>
+                                <input type="text" class="form-control" id="mcpNamespace" name="mcp_namespace"
+                                    placeholder="留空则使用默认">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary">保存账户</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Danger Zone -->
+<div class="card border-danger">
+    <div class="card-header bg-danger text-white">
+        <h5 class="mb-0"><i class="bi bi-exclamation-triangle"></i> 危险操作</h5>
+    </div>
+    <div class="card-body">
+        <p class="card-text">删除账户将永久移除其配置，但不会删除磁盘上的文件。</p>
+        <button class="btn btn-outline-danger" id="btn-reload-accounts">
+            <i class="bi bi-arrow-clockwise"></i> 重新加载账户列表
+        </button>
+        <button class="btn btn-danger" id="btn-reset-accounts" data-bs-toggle="modal" data-bs-target="#resetModal">
+            <i class="bi bi-trash"></i> 重置为默认账户
+        </button>
+    </div>
+</div>
+
+<!-- Reset Confirmation Modal -->
+<div class="modal fade" id="resetModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">确认重置</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>此操作将用默认的单账户配置替换现有的 <code>accounts.json</code>。所有自定义账户将被删除。</p>
+                <p class="text-danger"><strong>此操作不可撤销！</strong></p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-danger" id="btn-confirm-reset">确认重置</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const modal = new bootstrap.Modal(document.getElementById('accountModal'));
+        const accountForm = document.getElementById('accountForm');
+        let editingAccountId = null;
+
+        // Load and display accounts
+        function loadAccounts() {
+            const tbody = document.querySelector('#accounts-table tbody');
+            tbody.innerHTML = `
+                <tr id="loading-row">
+                    <td colspan="7" class="text-center">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">加载中...</span>
+                        </div>
+                    </td>
+                </tr>
+            `;
+
+            fetch('/api/accounts')
+                .then(response => response.json())
+                .then(data => {
+                    const accounts = data.accounts;
+                    document.getElementById('account-count').textContent = `${accounts.length} 个账户`;
+
+                    if (accounts.length === 0) {
+                        tbody.innerHTML = `
+                            <tr>
+                                <td colspan="7" class="text-center text-muted">
+                                    <i class="bi bi-inbox"></i> 暂无账户，请添加第一个账户。
+                                </td>
+                            </tr>
+                        `;
+                        return;
+                    }
+
+                    let html = '';
+                    accounts.forEach(acc => {
+                        const enabledBadge = acc.enabled 
+                            ? '<span class="badge bg-success">已启用</span>'
+                            : '<span class="badge bg-secondary">已禁用</span>';
+                        html += `
+                            <tr data-account-id="${acc.id}">
+                                <td><code>${acc.id}</code></td>
+                                <td><strong>${acc.name}</strong></td>
+                                <td>${enabledBadge}</td>
+                                <td><small class="text-muted">${acc.outlook_config || 'outlook_config.json'}</small></td>
+                                <td><small class="text-muted">${acc.persona_config || 'persona.json'}</small></td>
+                                <td><small class="text-muted">${acc.senders_file || 'senders.txt'}</small></td>
+                                <td>
+                                    <div class="btn-group btn-group-sm">
+                                        <button class="btn btn-outline-primary btn-edit" data-id="${acc.id}" title="编辑">
+                                            <i class="bi bi-pencil"></i>
+                                        </button>
+                                        <button class="btn btn-outline-danger btn-delete" data-id="${acc.id}" data-name="${acc.name}" title="删除">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        `;
+                    });
+                    tbody.innerHTML = html;
+
+                    // Attach event listeners to edit/delete buttons
+                    document.querySelectorAll('.btn-edit').forEach(btn => {
+                        btn.addEventListener('click', () => editAccount(btn.dataset.id));
+                    });
+                    document.querySelectorAll('.btn-delete').forEach(btn => {
+                        btn.addEventListener('click', () => ConfigEditor.deleteAccount(btn.dataset.id, btn.dataset.name));
+                    });
+                })
+                .catch(error => {
+                    console.error(error);
+                    tbody.innerHTML = `
+                        <tr>
+                            <td colspan="7" class="text-center text-danger">
+                                <i class="bi bi-exclamation-triangle"></i> 加载失败: ${error.message}
+                            </td>
+                        </tr>
+                    `;
+                });
+        }
+
+        // Populate modal with account data for editing
+        function editAccount(accountId) {
+            fetch('/api/accounts')
+                .then(response => response.json())
+                .then(data => {
+                    const account = data.accounts.find(acc => acc.id === accountId);
+                    if (!account) {
+                        ConfigEditor.showToast('账户未找到', 'danger');
+                        return;
+                    }
+
+                    editingAccountId = accountId;
+                    document.getElementById('modalTitle').textContent = `编辑账户: ${accountId}`;
+                    document.getElementById('accountId').value = account.id;
+                    document.getElementById('accountName').value = account.name;
+                    document.getElementById('accountEnabled').checked = account.enabled !== false;
+                    document.getElementById('outlookConfig').value = account.outlook_config || 'outlook_config.json';
+                    document.getElementById('personaConfig').value = account.persona_config || 'persona.json';
+                    document.getElementById('sendersFile').value = account.senders_file || 'senders.txt';
+                    document.getElementById('memoryDbSuffix').value = account.memory_db_suffix || '';
+                    document.getElementById('triggersConfig').value = account.triggers_config || 'triggers.json';
+                    document.getElementById('deepseekApiKey').value = account.deepseek_api_key || '';
+                    document.getElementById('deepseekBaseUrl').value = account.deepseek_base_url || '';
+                    document.getElementById('mcpServerUrl').value = account.mcp_server_url || '';
+                    document.getElementById('mcpNamespace').value = account.mcp_namespace || '';
+
+                    // Disable ID field when editing
+                    document.getElementById('accountId').readOnly = true;
+                    modal.show();
+                })
+                .catch(error => {
+                    ConfigEditor.showToast(`加载账户失败: ${error.message}`, 'danger');
+                });
+        }
+
+        // Handle form submission
+        accountForm.addEventListener('submit', function(event) {
+            event.preventDefault();
+            const formData = new FormData(this);
+            const account = {};
+            for (const [key, value] of formData.entries()) {
+                account[key] = value;
+            }
+            // Convert enabled to boolean
+            account.enabled = account.enabled === 'on';
+
+            // Load existing accounts to update
+            fetch('/api/accounts')
+                .then(response => response.json())
+                .then(data => {
+                    let accounts = data.accounts;
+                    if (editingAccountId) {
+                        // Update existing account
+                        accounts = accounts.map(acc => acc.id === editingAccountId ? account : acc);
+                    } else {
+                        // Check duplicate ID
+                        if (accounts.some(acc => acc.id === account.id)) {
+                            ConfigEditor.showToast(`账户 ID "${account.id}" 已存在`, 'danger');
+                            return;
+                        }
+                        // Add new account
+                        accounts.push(account);
+                    }
+
+                    // Update default_account if not set
+                    let defaultAccount = data.default_account;
+                    if (!defaultAccount && accounts.length > 0) {
+                        defaultAccount = accounts[0].id;
+                    }
+
+                    const payload = {
+                        accounts,
+                        default_account: defaultAccount,
+                        parallel_processing: data.parallel_processing || false,
+                        max_concurrent_accounts: data.max_concurrent_accounts || 1
+                    };
+
+                    return fetch('/api/accounts', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                })
+                .then(response => {
+                    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                    return response.json();
+                })
+                .then(result => {
+                    ConfigEditor.showToast(result.message, 'success');
+                    modal.hide();
+                    loadAccounts();
+                    editingAccountId = null;
+                    accountForm.reset();
+                    document.getElementById('accountId').readOnly = false;
+                })
+                .catch(error => {
+                    ConfigEditor.showToast(`保存失败: ${error.message}`, 'danger');
+                });
+        });
+
+        // Reset form when modal is hidden
+        document.getElementById('accountModal').addEventListener('hidden.bs.modal', function() {
+            editingAccountId = null;
+            accountForm.reset();
+            document.getElementById('modalTitle').textContent = '添加新账户';
+            document.getElementById('accountId').readOnly = false;
+        });
+
+        // Reload accounts button
+        document.getElementById('btn-reload-accounts').addEventListener('click', loadAccounts);
+
+        // Reset accounts button
+        document.getElementById('btn-confirm-reset').addEventListener('click', function() {
+            const defaultConfig = {
+                accounts: [
+                    {
+                        id: "default",
+                        name: "默认账户",
+                        enabled: true,
+                        outlook_config: "outlook_config.json",
+                        persona_config: "persona.json",
+                        senders_file: "senders.txt",
+                        memory_db_suffix: "default",
+                        triggers_config: "triggers.json",
+                        deepseek_api_key: null,
+                        deepseek_base_url: "https://api.deepseek.com",
+                        mcp_server_url: "http://localhost:8000",
+                        mcp_namespace: null
+                    }
+                ],
+                default_account: "default",
+                parallel_processing: false,
+                max_concurrent_accounts: 1
+            };
+
+            fetch('/api/accounts', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(defaultConfig)
+            })
+            .then(response => response.json())
+            .then(result => {
+                ConfigEditor.showToast(result.message, 'success');
+                bootstrap.Modal.getInstance(document.getElementById('resetModal')).hide();
+                loadAccounts();
+            })
+            .catch(error => {
+                ConfigEditor.showToast(`重置失败: ${error.message}`, 'danger');
+            });
+        });
+
+        // Initial load
+        loadAccounts();
+    });
+</script>
+{% endblock %}

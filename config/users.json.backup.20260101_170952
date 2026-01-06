@@ -1,0 +1,57 @@
+{
+  "users": [
+    {
+      "id": "mingwu",
+      "name": "明梧",
+      "email": "wenxuan.mu@dukekunshan.edu.cn",
+      "enabled": true,
+      "description": "",
+      "festivals_config": "festivals.json",
+      "api_config": {
+        "deepseek_api_key": "sk-4e6bd61f0d7b43ca89d1041158483f88",
+        "deepseek_base_url": "https://api.deepseek.com",
+        "mcp_server_url": "https://github.com/modelcontextprotocol/servers/tree/main/src/memory",
+        "mcp_namespace": null
+      },
+      "reply_strategy": {
+        "default_mode": "ai_scheduled",
+        "ai_scheduler_config": {
+          "consider_factors": [
+            "urgency",
+            "sender_importance",
+            "persona_schedule",
+            "historical_pattern"
+          ],
+          "min_delay_hours": 0.5,
+          "max_delay_hours": 168,
+          "working_hours": {
+            "start": "09:00",
+            "end": "18:00",
+            "timezone": "Asia/Shanghai"
+          },
+          "exclude_weekends": true,
+          "exclude_holidays": true,
+          "holiday_config": "festivals.json"
+        },
+        "interruption_handling": {
+          "enable_reassessment": true,
+          "urgency_threshold": "medium",
+          "temp_reply_enabled": true,
+          "max_temp_replies_per_sender": 3,
+          "temp_reply_template": "default"
+        },
+        "queue_management": {
+          "enable_priority_queue": true,
+          "priority_levels": 3,
+          "auto_promotion_enabled": true,
+          "promotion_threshold_hours": 24,
+          "urgent_threshold_score": 0.7
+        }
+      }
+    }
+  ],
+  "default_user": "mingwu",
+  "version": "2.0",
+  "description": "迁移自版本 1.0",
+  "migration_timestamp": "2025-12-27T11:56:08.657242"
+}
